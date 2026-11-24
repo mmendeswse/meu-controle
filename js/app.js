@@ -27,7 +27,7 @@
   const UI = window.UI;
   const G = window.Graficos;
 
-  const VERSAO_APP = "4.1.0";
+  const VERSAO_APP = "4.2.0";
   let DADOS = null;
   let ROTA = { secao: "dashboard", param: null };
   const PAGINAS = {};
@@ -45,6 +45,16 @@
 
   function registrarPagina(id, def) { PAGINAS[id] = def; }
   function registrarAcoes(mapa) { Object.assign(ACOES, mapa); }
+  // dispara uma ação pelo código, como se um botão tivesse sido tocado.
+  // "extra" chega no handler como el.extra (ex.: campos já preenchidos)
+  function acionar(acao, dados, extra) {
+    const fn = ACOES[acao];
+    if (!fn) return;
+    const el = document.createElement("button");
+    Object.keys(dados || {}).forEach((k) => { if (dados[k] != null) el.dataset[k] = dados[k]; });
+    el.extra = extra || null;
+    try { fn(el, null); } catch (err) { console.error(err); UI.toast("Erro: " + err.message); }
+  }
   function registrarMudancas(mapa) { Object.assign(MUDANCAS, mapa); }
   function aoSalvar(fn) { POS_SALVAR.push(fn); }
   function aoRenderizar(fn) { POS_RENDER.push(fn); }
@@ -184,7 +194,8 @@
     { acao: "rapido-checkin", icone: "🙂", rotulo: "Check-in: sono, humor, passos" },
     { acao: "rapido-jejum", icone: "⏳", rotulo: "Jejum" },
     { acao: "rapido-compra", icone: "🛒", rotulo: "Item na lista de compras" },
-    { acao: "rapido-alimento", icone: "🥦", rotulo: "Novo alimento" }
+    { acao: "rapido-alimento", icone: "🥦", rotulo: "Novo alimento" },
+    { acao: "rapido-escanear", icone: "📷", rotulo: "Escanear código de barras" }
   ];
   // os atalhos do botão + seguem as áreas ligadas em Ajustes
   let assinaturaFab = "";
@@ -438,6 +449,6 @@
     setInterval(() => { if (N.hoje(0) !== diaAberto) { diaAberto = N.hoje(0); renderizar(); POS_SALVAR.forEach((fn) => { try { fn(DADOS, true); } catch (e) { console.error(e); } }); } }, 60000);
   }
 
-  window.App = { VERSAO_APP, MENU, RAPIDO, estado, dados, salvar, comDesfazer, substituirDados, ir, rota, renderizar, registrarPagina, registrarAcoes, registrarMudancas, aoSalvar, aoRenderizar, fecharFab };
+  window.App = { acionar, VERSAO_APP, MENU, RAPIDO, estado, dados, salvar, comDesfazer, substituirDados, ir, rota, renderizar, registrarPagina, registrarAcoes, registrarMudancas, aoSalvar, aoRenderizar, fecharFab };
   document.addEventListener("DOMContentLoaded", iniciar);
 })();

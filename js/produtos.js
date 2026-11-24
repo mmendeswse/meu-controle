@@ -57,10 +57,10 @@
   function aba(d) {
     const todos = ordenados(d), b = norm(st.busca);
     const lista = todos.filter((p) => (!st.filtro || p.avaliacao === st.filtro) && (!b || norm(p.nome + " " + (p.marca || "") + " " + (p.mercado || "") + " " + (p.obs || "")).indexOf(b) !== -1));
-    if (!todos.length) return `<div class="grid"><div class="c12">${UI.card({ titulo: "Produtos e marcas", corpo: UI.vazio({ icone: "🏷️", titulo: "Seu caderno de marcas está vazio.", texto: "Guarde aqui os produtos que você compra: a marca que gostou, a foto do rótulo, o preço e onde achou. Na hora da compra, a marca preferida aparece ao lado do item na lista.", acao: "novo-produto", rotulo: "Adicionar produto" }) })}</div></div>`;
+    if (!todos.length) return `<div class="grid"><div class="c12">${UI.card({ titulo: "Produtos e marcas", corpo: UI.vazio({ icone: "🏷️", titulo: "Seu caderno de marcas está vazio.", texto: "Guarde aqui os produtos que você compra: a marca que gostou, a foto do rótulo, o preço e onde achou. Na hora da compra, a marca preferida aparece ao lado do item na lista.", acao: "novo-produto", rotulo: "Adicionar produto" }) + `<p class="centro"><button class="btn" data-acao="escanear">${UI.svg("codigo")}Escanear o código de barras</button></p>` })}</div></div>`;
     const n = (k) => todos.filter((p) => p.avaliacao === k).length;
     return `<div class="grid"><div class="c12">${UI.card({ titulo: "Produtos e marcas", sub: `${todos.length} ${UI.plural(todos.length, "produto", "produtos")} · o que comprar (e o que não comprar de novo)`,
-      acoes: UI.botao("novo-produto", "Produto", { classe: "primario", icone: "mais" }),
+      acoes: UI.botao("escanear", "Escanear", { icone: "codigo" }) + UI.botao("novo-produto", "Produto", { classe: "primario", icone: "mais" }),
       corpo: `<div class="filtros-linha"><label class="busca">${UI.svg("buscar")}<input type="search" placeholder="Buscar produto, marca ou mercado" value="${esc(st.busca)}" data-digitar="busca-produto" aria-label="Buscar produto"></label>
         <div class="chips-filtro"><button class="${!st.filtro ? "ativo" : ""}" data-acao="filtro-produto" data-k="">Todos</button>${AVAL.filter((a) => n(a.k)).map((a) => `<button class="${st.filtro === a.k ? "ativo" : ""}" data-acao="filtro-produto" data-k="${a.k}">${a.r} <small>${n(a.k)}</small></button>`).join("")}</div></div>
         <div id="gradeProdutos">${grade(d, lista)}</div>` })}</div></div>
@@ -88,11 +88,12 @@
   function formulario(id, base) {
     const d = App().dados(), p = id ? d.produtos.find((x) => x.id === id) : null;
     base = base || {};
-    let blob = null, tirarFoto = false, aval = p ? p.avaliacao : "preferido";
+    let blob = base.blob || null, tirarFoto = false, aval = p ? p.avaliacao : "preferido";
     const v = (k, pad) => p ? (p[k] == null ? "" : p[k]) : (base[k] == null ? (pad || "") : base[k]);
     const alIni = (p ? p.alimentoId : base.alimentoId) ? AL.alimento(d, p ? p.alimentoId : base.alimentoId) : null;
     const m = UI.abrirModal(`<div id="prodRaiz"><h3>${p ? "Editar produto" : "Novo produto"}</h3>
-      <div class="pd-form-foto"><div id="pdPrevia">${p && p.temFoto ? foto(p, "media") : `<span class="pd-foto media"><span class="pd-semfoto">🏷️</span></span>`}</div>
+      ${global.Escanear ? global.Escanear.botaoForm(v("codigo")) : ""}
+      <div class="pd-form-foto"><div id="pdPrevia">${blob ? `<span class="pd-foto media"><img class="carregada" src="${URL.createObjectURL(blob)}" alt="Prévia do rótulo"></span>` : p && p.temFoto ? foto(p, "media") : `<span class="pd-foto media"><span class="pd-semfoto">🏷️</span></span>`}</div>
         <div><b>Foto do rótulo</b><small>A frente da embalagem ou a tabela nutricional — para reconhecer na prateleira.</small>
           <span class="botoes-linha"><label class="btn pequeno primario">Tirar foto<input type="file" accept="image/*" capture="environment" hidden></label><label class="btn pequeno">Galeria<input type="file" accept="image/*" hidden></label>${p && p.temFoto ? `<button class="btn pequeno fantasma" id="pdSemFoto" type="button">Remover</button>` : ""}</span></div></div>
       <div class="par">
@@ -117,6 +118,18 @@
       </div>
       ${UI.botoesModal(!!p)}</div>`, { largo: true, semFoco: true });
     const raiz = m.querySelector("#prodRaiz");
+    // o leitor de código preenche os campos e, se a base tiver, a foto da embalagem
+    raiz.preencherCodigo = (codigo, info) => {
+      const set = (idc, val, sempre) => { const e = raiz.querySelector("#" + idc); if (e && val != null && val !== "" && (sempre || !e.value)) e.value = val; };
+      set("pd_codigo", codigo, true);
+      if (!info) return;
+      set("pd_nome", info.nome); set("pd_marca", info.marca);
+      if (info.qtd) { set("pd_qtd", info.qtd); const un = raiz.querySelector("#pd_un"); if (un && !p) un.value = info.unidade; }
+      // liga ao alimento com o mesmo código, se houver
+      const al = d.alimentos.find((a) => a.codigo === codigo), ca = raiz.querySelector("#pd_alimento");
+      if (al && ca && !ca.value) ca.value = al.nome;
+      if (!blob && !(p && p.temFoto) && info.imagem) global.Escanear.baixarImagem(info.imagem).then((b) => { if (b && raiz.isConnected && !blob) { blob = b; tirarFoto = false; raiz.querySelector("#pdPrevia").innerHTML = `<span class="pd-foto media"><img class="carregada" src="${URL.createObjectURL(b)}" alt="Foto da embalagem"></span>`; } });
+    };
     const desenharAval = () => { raiz.querySelector("#pdAval").innerHTML = global.Personalizar.seg("pd-aval", AVAL, aval); };
     desenharAval();
     raiz.addEventListener("click", (e) => {
@@ -133,6 +146,8 @@
       if (!nome) { UI.toast("Dê um nome ao produto."); return; }
       const nomeAl = norm(UI.valor("pd_alimento")), al = nomeAl ? d.alimentos.find((a) => norm(a.nome) === nomeAl) : null;
       if (nomeAl && !al) { UI.toast("Não achei esse alimento no cadastro — escolha um da lista ou deixe em branco."); return; }
+      const cod = UI.texto("pd_codigo");
+      if (cod) { const outro = d.produtos.find((x) => x.codigo === cod && (!p || x.id !== p.id)); if (outro) { UI.toast(`Esse código de barras já é do produto “${outro.nome}”.`); return; } }
       const reg = { nome, marca: UI.texto("pd_marca"), avaliacao: aval, qtd: UI.numero("pd_qtd"), unidade: UI.valor("pd_un"), preco: UI.numero("pd_preco"), mercado: UI.texto("pd_mercado"),
         alimentoId: al ? al.id : null, categoria: al ? al.categoria : (p ? p.categoria : "Outros"), codigo: UI.texto("pd_codigo"), obs: UI.texto("pd_obs") };
       const alvo = p || Object.assign({ id: N.novoId(), criadoEm: new Date().toISOString(), temFoto: false }, reg);
@@ -174,7 +189,7 @@
   }
 
   App().registrarAcoes({
-    "novo-produto": (el) => formulario(null, el && el.dataset.alimento ? { alimentoId: el.dataset.alimento } : null),
+    "novo-produto": (el) => formulario(null, el && el.extra ? el.extra : el && el.dataset.alimento ? { alimentoId: el.dataset.alimento } : null),
     "editar-produto": (el) => formulario(el.dataset.id),
     "produto-ver": (el) => ver(el.dataset.id),
     "produto-lista": (el) => paraLista(el.dataset.id),
@@ -190,5 +205,9 @@
     }
   });
 
-  global.Produtos = { AVAL, aba, ordenados, doItem, preferido, etiqueta, precoBase };
+  function lerCodigoForm(modal) {
+    const raiz = modal.querySelector("#prodRaiz");
+    if (raiz) global.Escanear.lerParaForm(modal, "produto", (codigo, info) => raiz.preencherCodigo(codigo, info));
+  }
+  global.Produtos = { lerCodigoForm, AVAL, aba, ordenados, doItem, preferido, etiqueta, precoBase };
 })(window);

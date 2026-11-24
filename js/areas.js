@@ -121,7 +121,7 @@
     }
   }
   // atalhos do botão + que dependem de cada área
-  const AREA_RAPIDO = { "rapido-peso": "evolucao", "rapido-refeicao": "alimentacao", "rapido-agua": null, "rapido-treino": "academia", "rapido-checkin": "checkin", "rapido-jejum": "jejum", "rapido-compra": "compras", "rapido-alimento": "alimentacao" };
+  const AREA_RAPIDO = { "rapido-peso": "evolucao", "rapido-refeicao": "alimentacao", "rapido-agua": null, "rapido-treino": "academia", "rapido-checkin": "checkin", "rapido-jejum": "jejum", "rapido-compra": "compras", "rapido-alimento": "alimentacao", "rapido-escanear": "alimentacao" };
   function rapidoVisivel(d, acao) { const a = AREA_RAPIDO[acao]; return !a || area(d, a); }
 
   // ---------------------------------------------------------------------

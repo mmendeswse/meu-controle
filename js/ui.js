@@ -74,6 +74,7 @@
     copiar: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M4 13V5a1 1 0 0 1 1-1h8"/>',
     check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
     estrela: '<path d="M10 3l2.1 4.4 4.9.6-3.6 3.4.9 4.8L10 13.9 5.7 16.2l.9-4.8L3 8l4.9-.6z"/>',
+    codigo: '<path d="M3 5v10M6 5v10M9 5v10M11.5 5v10M14 5v10M17 5v10" stroke-width="1.4"/>',
     carrinho: '<path d="M3 4h2l2 9h8l2-6H6"/><circle cx="8" cy="16" r="1.2"/><circle cx="14" cy="16" r="1.2"/>',
     play: '<path d="M7 5l8 5-8 5z"/>',
     info: '<circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.5v.3"/>',

@@ -207,14 +207,14 @@
           const ult = F.ultimaExecucao(d, s.exercicio, t.data);
           const subiu = ult && Number(s.carga) > Number(ult.carga);
           return `<div class="rw ${s.status === "Feito" ? "feito" : s.status === "Pulado" ? "pulado" : ""}" style="${gr}">
-            <div><button class="ex-status ${s.status === "Feito" ? "feito" : s.status === "Pulado" ? "pulado" : ""}" data-acao="ciclar-serie" data-id="${s.id}" title="${esc(s.status)} — clique para mudar" aria-label="Status: ${esc(s.status)}">${s.status === "Feito" ? "✓" : s.status === "Pulado" ? "–" : ""}</button></div>
-            <div><div class="nm">${esc(s.exercicio)}</div><div class="sub">${esc(s.grupo || "")}${ult ? ` · última: ${ult.series}×${ult.repeticoes} · ${UI.numAuto(ult.carga)} kg` : ""}${subiu ? ' <span class="up">▲</span>' : ""}</div></div>
-            <div class="r"><input class="inp-mini" type="number" min="0" value="${s.series || ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="series" aria-label="Séries"></div>
-            <div class="r"><input class="inp-mini" type="number" min="0" value="${s.repeticoes || ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="repeticoes" aria-label="Repetições"></div>
-            <div class="r"><input class="inp-mini" type="number" min="0" step="0.5" value="${N.temValor(s.carga) ? s.carga : ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="carga" aria-label="Carga"></div>
-            <div class="r"><select class="inp-mini" data-mudar="serie-campo" data-id="${s.id}" data-campo="rpe" aria-label="RPE">${UI.opcoes([6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => ({ v, r: String(v).replace(".", ",") })), s.rpe == null ? "" : s.rpe, "—")}</select></div>
-            <div><input class="inp-mini inp-obs" value="${esc(s.obs || "")}" placeholder="—" data-mudar="serie-campo" data-id="${s.id}" data-campo="obs" aria-label="Observações"></div>
-            <div class="r">${UI.linhaAcoes("editar-serie", null, s.id)}</div>
+            <div class="ts-st"><button class="ex-status ${s.status === "Feito" ? "feito" : s.status === "Pulado" ? "pulado" : ""}" data-acao="ciclar-serie" data-id="${s.id}" title="${esc(s.status)} — clique para mudar" aria-label="Status: ${esc(s.status)}">${s.status === "Feito" ? "✓" : s.status === "Pulado" ? "–" : ""}</button></div>
+            <div class="ts-nm"><div class="nm">${esc(s.exercicio)}</div><div class="sub">${esc(s.grupo || "")}${ult ? ` · última: ${ult.series}×${ult.repeticoes} · ${UI.numAuto(ult.carga)} kg` : ""}${subiu ? ' <span class="up">▲</span>' : ""}</div></div>
+            <div class="r ts-se" data-rot="Séries"><input class="inp-mini" type="number" min="0" inputmode="numeric" data-passo="1" value="${s.series || ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="series" aria-label="Séries"></div>
+            <div class="r ts-re" data-rot="Reps"><input class="inp-mini" type="number" min="0" inputmode="numeric" data-passo="1" value="${s.repeticoes || ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="repeticoes" aria-label="Repetições"></div>
+            <div class="r ts-ca" data-rot="Carga (kg)"><input class="inp-mini" type="number" min="0" step="0.5" inputmode="decimal" data-passo="${(d.config.treino || {}).passoCarga || 2.5}"${ult && N.temValor(ult.carga) ? ` data-base="${ult.carga}"` : ""} value="${N.temValor(s.carga) ? s.carga : ""}" data-mudar="serie-campo" data-id="${s.id}" data-campo="carga" aria-label="Carga"></div>
+            <div class="r ts-rpe" data-rot="RPE"><select class="inp-mini" data-mudar="serie-campo" data-id="${s.id}" data-campo="rpe" aria-label="RPE">${UI.opcoes([6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => ({ v, r: String(v).replace(".", ",") })), s.rpe == null ? "" : s.rpe, "—")}</select></div>
+            <div class="ts-obs"><input class="inp-mini inp-obs" value="${esc(s.obs || "")}" placeholder="—" data-mudar="serie-campo" data-id="${s.id}" data-campo="obs" aria-label="Observações"></div>
+            <div class="r ts-ac">${UI.linhaAcoes("editar-serie", null, s.id)}</div>
           </div>`;
         }).join("") + `</div>` : UI.vazio({ icone: "🏋️", titulo: "Nenhum exercício neste treino.", acao: "nova-serie", rotulo: "Adicionar exercício", dados: `data-treino="${t.id}"` });
       return `<button class="voltar" data-acao="ir" data-secao="academia">${UI.svg("voltar")}Treino</button>

@@ -159,10 +159,22 @@
         { titulo: "Dica", texto: "Não precisa cadastrar tudo antes: ao montar uma refeição, digite um nome novo e o app oferece o cadastro na hora." }
       ]
     },
+    mercado: {
+      area: "compras", nome: "Modo mercado", icone: "🛒",
+      intro: "A lista de compras para usar dentro do mercado.",
+      passos: [
+        { alvo: ".mc-item", titulo: "Pôr no carrinho", texto: "Toque no círculo — ou arraste o item para a direita. Para a esquerda: “já tenho em casa”.", opcional: true },
+        { alvo: ".mc-txt", titulo: "Quanto pagou", texto: "Toque no nome para dizer o preço pago, mudar a quantidade ou marcar “não achei hoje”.", opcional: true },
+        { alvo: ".mc-esc", titulo: "Escanear", texto: "Leia o código de barras do produto: o item certo da lista vai para o carrinho.", opcional: true },
+        { alvo: ".mc-add", titulo: "Esqueceu algo?", texto: "Escreva o nome e toque em +." },
+        { alvo: ".mc-rodape", titulo: "Terminar", texto: "No fim, tudo o que entrou no carrinho já está nos gastos e no estoque." }
+      ]
+    },
     "alimentacao/produtos": {
       area: "alimentacao", nome: "Alimentação · Produtos", icone: "🏷️",
       intro: "O seu caderno de marcas: o que comprar — e o que não comprar de novo.",
       passos: [
+        { alvo: '[data-acao="escanear"]', titulo: "Escanear", texto: "Leia o código de barras: nome, marca, embalagem e a foto vêm sozinhos da base Open Food Facts.", opcional: true },
         { alvo: '[data-acao="novo-produto"]', titulo: "Adicionar produto", texto: "Fotografe o rótulo e anote marca, embalagem, preço e onde achou. Avalie: ⭐ preferido, 👍 bom ou 🚫 não comprar." },
         { alvo: ".pd-card", titulo: "Cada produto", texto: "Toque para ver o rótulo em tamanho grande. <b>Lista</b> põe o produto na lista de compras do mês.", opcional: true },
         { titulo: "Na hora da compra", texto: "Ligue o produto a um alimento do cadastro: a marca preferida aparece ao lado dele na <b>lista de compras</b>. Toque nela para conferir o rótulo na prateleira." }
@@ -519,14 +531,14 @@
   // "O que há de novo": aparece uma vez depois de uma atualização
   // ---------------------------------------------------------------------
   const NOVIDADES = {
-    versao: "4.1",
+    versao: "4.2",
     itens: [
-      ["📸", "Fotos de evolução", "Em Corpo → <b>Fotos</b>: guarde fotos com data e pose e compare o antes e o depois, com o peso de cada data. Ficam só neste aparelho."],
-      ["🏷️", "Produtos, marcas e rótulos", "Em Alimentação → <b>Produtos</b>: fotografe o rótulo, anote marca, preço e onde achou. A marca preferida aparece na lista de compras."],
-      ["👆", "Deslizar para os lados", "No celular, arraste para a esquerda ou direita para trocar de aba e de tela."],
-      ["☰", "Menu pela logo", "Toque na logo, no canto de cima, para abrir o menu com todas as telas, a busca, a ajuda e o tema."],
-      ["⚡", "Abertura mais discreta", "A tela com o seu avatar aparece só ao abrir o app — não a cada recarregada."],
-      ["🔎", "Da versão 4.0", "Busca em tudo, Ajustes em categorias, Central de ajuda, um dia em detalhe, calculadora de metas, cronômetro de descanso e temas prontos."]
+      ["📷", "Leitor de código de barras", "Toque em <b>Escanear</b> (botão +, Alimentos ou Produtos): nome, marca e calorias vêm sozinhos da base Open Food Facts."],
+      ["🛒", "Modo mercado", "Em Compras: a lista em tela cheia, por seção, com o total do carrinho somando na hora e a tela sempre acesa."],
+      ["👉", "Arrastar itens", "Na lista de compras e nas refeições, arraste para a direita (comprei / comi) ou para a esquerda (já tenho / excluir)."],
+      ["↺", "O de sempre", "O app aprende as refeições que você repete e oferece registrar com um toque, na tela Hoje e no Diário."],
+      ["👤", "Foto guia", "Nas fotos de evolução, a última foto aparece transparente na câmera para você se alinhar. Com temporizador."],
+      ["➕", "Botões − e +", "Peso, medidas, séries, repetições e carga sem abrir o teclado. Formulários fecham arrastando para baixo."]
     ]
   };
   function abrirNovidades() {

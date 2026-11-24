@@ -68,7 +68,9 @@
       : N.temValor(c.precoEstimado) ? `<b>${UI.brl(c.precoEstimado)}</b><small>estimado</small>` : `<span class="dim">—</span>`;
     const seg = c.status === "Cancelado" ? `<span class="selo-tag selo-ruim">CANCELADO</span> ${UI.botaoIcone("status-compra", "voltar", "Voltar para a lista", `data-id="${c.id}" data-status="Pendente"`)}`
       : `<span class="seg-compra" role="group" aria-label="Situação de ${esc(c.nome)}">${STATUS.map((x) => `<button class="${x.cls}${c.status === x.k ? " ativo" : ""}" data-acao="status-compra" data-id="${c.id}" data-status="${x.k}" aria-pressed="${c.status === x.k}" title="${x.r}">${x.curto}</button>`).join("")}</span>`;
-    return `<div class="rw linha-compra st-${(STATUS.find((x) => x.k === c.status) || { cls: "cancelado" }).cls}" style="${GR}">
+    const DS = window.Deslizar, sw = !DS ? "" : c.status === "Pendente" ? DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Comprado" }, rot: "✓ Comprei", cor: "var(--up)" }, esq: { acao: "status-compra", dados: { id: c.id, status: "Tenho" }, rot: "Já tenho 🏠", cor: "var(--cy, #40C8E0)" } })
+      : c.status === "Comprado" || c.status === "Tenho" ? DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Pendente" }, rot: "↩ Falta comprar", cor: "var(--acc)" }, esq: { acao: "excluir-compra", dados: { id: c.id }, rot: "Excluir 🗑", cor: "var(--down)" } }) : "";
+    return `<div class="rw linha-compra st-${(STATUS.find((x) => x.k === c.status) || { cls: "cancelado" }).cls}" style="${GR}"${sw}>
       <button class="lc-nome" data-acao="editar-compra" data-id="${c.id}"><span class="nm">${AL.emojiAlimento(a || { categoria: c.categoria })} ${esc(c.nome)} ${tags.join("")}${window.Produtos && c.status !== "Comprado" && c.status !== "Cancelado" ? window.Produtos.etiqueta(d, c) : ""}</span><span class="sub">${sub.join(" · ")}</span></button>
       <div class="r lc-qtd">${N.qtdLegivel(c.quantidade, c.unidade)}</div>
       <div class="lc-seg">${seg}</div>
@@ -235,7 +237,9 @@
       const pend = d.compras.filter((c) => c.status === "Pendente").length, baixo = C.estoqueBaixo(d).length;
       const abas = UI.abas(ABAS.map((x) => x.k === "lista" ? Object.assign({ n: pend }, x) : x.k === "estoque" && baixo ? Object.assign({ n: baixo }, x) : x), aba, "aba-compras");
       const corpo = aba === "gastos" ? gastos(d) : aba === "estoque" ? emCasa(d) : `${barraMes(d)}${atrasados(d)}<div class="grid"><div class="c12">${lista(d)}</div></div>`;
-      return `<div class="cabecalho-pagina"><div><h1>Compras</h1><p class="sub">O que comprar, o que tem em casa e quanto gastou</p></div>${abas}</div>${corpo}`;
+      const falta = C.doMes(d, C.mesAtual()).filter((c) => c.status === "Pendente").length;
+      const mercado = `<button class="btn primario btn-mercado" data-acao="modo-mercado" title="A lista em tela cheia, para usar dentro do mercado">🛒<span class="btn-txt">Modo mercado${falta ? ` · ${falta}` : ""}</span></button>`;
+      return `<div class="cabecalho-pagina"><div><h1>Compras</h1><p class="sub">O que comprar, o que tem em casa e quanto gastou</p></div><div class="cab-acoes">${abas}${mercado}</div></div>${corpo}`;
     },
     depois(d) {
       if (document.getElementById("graf-gastos-mes")) G.renderGastosMes("graf-gastos-mes", C.serieMensal(d, 6));

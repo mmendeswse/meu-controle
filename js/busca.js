@@ -57,6 +57,8 @@
     ["rapido-jejum", "Começar ou encerrar jejum", "jejum intermitente", "jejum", "⏳"],
     ["rapido-compra", "Adicionar item à lista de compras", "comprar mercado", "compras", "🛒"],
     ["rapido-alimento", "Cadastrar alimento", "novo alimento tabela nutricional", "alimentacao", "🥦"],
+    ["escanear", "Escanear código de barras", "codigo de barras ler camera produto rotulo scanner", "alimentacao", "📷"],
+    ["modo-mercado", "Modo mercado", "mercado supermercado comprar lista carrinho feira", "compras", "🛒"],
     ["nova-foto", "Adicionar foto de evolução", "foto corpo antes depois shape camera", "evolucao", "📸"],
     ["novo-produto", "Adicionar produto (marca e rótulo)", "produto marca rotulo embalagem foto", "alimentacao", "🏷️"],
     ["nova-meta", "Criar meta", "objetivo nova meta", "metas", "🎯"],

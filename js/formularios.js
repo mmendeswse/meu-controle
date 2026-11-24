@@ -58,6 +58,7 @@
     const e = estoqueInfo(d, a);
     UI.abrirModal(`
       <h3>${a ? "Editar alimento" : "Novo alimento"}</h3>
+      ${window.Escanear ? window.Escanear.botaoForm(ini.codigo) : ""}<input type="hidden" id="f_codigo" value="${esc(ini.codigo || "")}">
       <div class="par">
         <div class="campo"><label for="f_nome">Nome</label><input id="f_nome" value="${esc(ini.nome)}" placeholder="Ex.: Peito de frango"></div>
         <div class="par">
@@ -102,7 +103,8 @@
       if (!porcao) { UI.toast("Informe a quantidade de referência (ex.: 100)."); return; }
       const reg = { nome, categoria: UI.valor("f_cat"), emoji: UI.texto("f_emoji"), porcao, unidade: UI.valor("f_un"),
         preco: UI.numero("f_preco"), precoQtd: UI.numero("f_pqtd") || 1, precoUnidade: UI.valor("f_pun"),
-        marca: UI.texto("f_marca"), mercado: UI.texto("f_mercado"), obs: UI.texto("f_obs") };
+        marca: UI.texto("f_marca"), mercado: UI.texto("f_mercado"), obs: UI.texto("f_obs"), codigo: UI.texto("f_codigo") || null };
+      if (reg.codigo) { const outro = d.alimentos.find((x) => x.codigo === reg.codigo && (!a || x.id !== a.id)); if (outro) { UI.toast(`Esse código de barras já é do alimento “${outro.nome}”.`); return; } }
       N.NUTRIENTES.forEach((n) => { reg[n.chave] = UI.numero("f_" + n.chave); });
       let alvo = a;
       if (a) {
@@ -471,14 +473,16 @@
     data = data || N.hoje(0);
     const carregar = (dt) => ({ p: F.pesagemDoDia(d, dt), m: F.medidaDoDia(d, dt) || {} });
     let atual = carregar(data);
-    const campo = (k, rot, un, dicaTxt) => `<div class="campo"><label for="f_${k}">${rot}${un ? " (" + un + ")" : ""}${dicaTxt ? " " + UI.dica(dicaTxt) : ""}</label><input id="f_${k}" type="number" step="any" min="0" value="${N.temValor(atual.m[k]) ? atual.m[k] : ""}"></div>`;
+    const campo = (k, rot, un, dicaTxt) => `<div class="campo"><label for="f_${k}">${rot}${un ? " (" + un + ")" : ""}${dicaTxt ? " " + UI.dica(dicaTxt) : ""}</label><input id="f_${k}" type="number" step="any" min="0" inputmode="decimal" data-passo="${un === "cm" || !un ? "0.5" : "0.1"}"${ultimaMedida(k) != null ? ` data-base="${ultimaMedida(k)}"` : ""} value="${N.temValor(atual.m[k]) ? atual.m[k] : ""}"></div>`;
+    function ultimaMedida(k) { const l = d.medidas.filter((x) => N.temValor(x[k]) && x.data <= data).sort((a, b) => a.data.localeCompare(b.data)); return l.length ? Number(l[l.length - 1][k]) : null; }
     const alt = F.altura(d);
+    function ultimoPeso() { const l = d.pesagens.filter((x) => x.data <= data).sort((a, b) => a.data.localeCompare(b.data)); return l.length ? Number(l[l.length - 1].peso) : null; }
     const m = UI.abrirModal(`
       <h3>${foco === "medidas" ? "Registrar medidas" : "Registrar peso"}</h3>
       <p class="ajuda" style="margin-top:0">Preencha só o que tiver — nenhum campo é obrigatório. Se já houver registro nesta data, ele é atualizado.</p>
       <div class="par">
         <div class="campo"><label for="f_data">Data</label><input id="f_data" type="date" value="${esc(data)}"></div>
-        <div class="campo"><label for="f_peso">Peso (kg)</label><input id="f_peso" type="number" step="0.1" min="0" value="${atual.p ? atual.p.peso : ""}" placeholder="ex.: 78,5"></div>
+        <div class="campo"><label for="f_peso">Peso (kg)</label><input id="f_peso" type="number" step="0.1" min="0" inputmode="decimal" data-passo="0.1"${ultimoPeso() != null ? ` data-base="${ultimoPeso()}"` : ""} value="${atual.p ? atual.p.peso : ""}" placeholder="${ultimoPeso() != null ? "último: " + String(ultimoPeso()).replace(".", ",") : "ex.: 78,5"}"></div>
       </div>
       <div class="imc-previa" id="imcPrevia"></div>
       <details class="grupo-campos"${foco === "medidas" ? " open" : ""}><summary>Composição corporal ${UI.dica("Valores da balança de bioimpedância ou de uma avaliação física.")}</summary>
@@ -875,9 +879,9 @@
       </div>
       <div class="ultima-vez" id="ultimaVez">${ult ? `Última vez (${UI.dataCurta(ult.data)}): <b>${ult.series}×${ult.repeticoes}</b> com <b>${UI.numAuto(ult.carga)} kg</b>${ult.rpe ? " · RPE " + ult.rpe : ""}` : ""}</div>
       <div class="grade-4">
-        <div class="campo"><label for="f_series">Séries</label><input id="f_series" type="number" min="0" value="${ini.series == null ? "" : ini.series}"></div>
-        <div class="campo"><label for="f_reps">Repetições</label><input id="f_reps" type="number" min="0" value="${ini.repeticoes == null ? "" : ini.repeticoes}"></div>
-        <div class="campo"><label for="f_carga">Carga / peso utilizado (kg)</label><input id="f_carga" type="number" min="0" step="0.5" value="${N.temValor(ini.carga) ? ini.carga : ""}"></div>
+        <div class="campo"><label for="f_series">Séries</label><input id="f_series" type="number" min="0" inputmode="numeric" data-passo="1" value="${ini.series == null ? "" : ini.series}"></div>
+        <div class="campo"><label for="f_reps">Repetições</label><input id="f_reps" type="number" min="0" inputmode="numeric" data-passo="1" value="${ini.repeticoes == null ? "" : ini.repeticoes}"></div>
+        <div class="campo"><label for="f_carga">Carga / peso utilizado (kg)</label><input id="f_carga" type="number" min="0" step="0.5" inputmode="decimal" data-passo="${(D().config.treino || {}).passoCarga || 2.5}" value="${N.temValor(ini.carga) ? ini.carga : ""}"></div>
         <div class="campo"><label for="f_rpe">RPE ${UI.dica("Percepção de esforço de 1 a 10. 10 = não conseguiria fazer nem mais uma repetição; 8 = sobrariam ~2 repetições.")}</label><select id="f_rpe">${UI.opcoes([6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => ({ v, r: String(v).replace(".", ",") })), ini.rpe == null ? "" : ini.rpe, "—")}</select></div>
       </div>
       <div class="par">
@@ -1036,10 +1040,10 @@
     "rapido-refeicao": () => refeicao(null, { data: N.hoje(0), status: "Realizada" }),
     "rapido-agua": () => agua(N.hoje(0)),
     "rapido-treino": () => treinoRapido(),
-    "rapido-alimento": () => alimento(null),
+    "rapido-alimento": (el) => alimento(null, el && el.extra),
     "rapido-compra": () => compra(null),
 
-    "novo-alimento": () => alimento(null),
+    "novo-alimento": (el) => alimento(null, el && el.extra),
     "editar-alimento": (el) => alimento(el.dataset.id),
     "excluir-alimento": (el) => excluirAlimento(el.dataset.id),
     "nova-refeicao": (el) => refeicao(null, { data: el.dataset.data, tipo: el.dataset.tipo, status: el.dataset.status }),

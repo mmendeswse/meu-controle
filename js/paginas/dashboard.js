@@ -387,6 +387,7 @@
         </header>
         ${window.Backup ? window.Backup.cartaoHoje(d) : ""}
         ${AR.area(d, "jejum") ? bannerJejum(d) : ""}
+        ${window.Sugestoes && !semRegistros(d) ? window.Sugestoes.cartaoHoje(d) : ""}
         ${window.Ajuda && !semRegistros(d) ? window.Ajuda.cartaoDica(d) : ""}`;
       // cartões na ordem escolhida em Ajustes → Tela Hoje. No computador, em duas
       // colunas equilibradas; no celular, uma coluna na ordem exata.

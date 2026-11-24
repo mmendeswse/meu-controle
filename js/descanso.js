@@ -17,6 +17,7 @@
   const App = () => global.App;
   const PRESETS = [30, 45, 60, 90, 120, 180];
   const cfg = () => { const d = App().dados(); return d.config.descanso || (d.config.descanso = A.configPadrao().descanso); };
+  const passoCarga = () => Number((App().dados().config.treino || {}).passoCarga) || 2.5;
   const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.max(0, s % 60)).padStart(2, "0");
   const rot = (s) => s < 60 ? s + " s" : (s % 60 ? fmt(s) : s / 60 + " min");
 
@@ -97,7 +98,8 @@
       : `<div class="ds-presets" role="radiogroup" aria-label="Tempo de descanso">${PRESETS.map((p) => `<button role="radio" aria-checked="${p === c.segundos}" class="${p === c.segundos ? "ativo" : ""}" data-acao="descanso-tempo" data-s="${p}">${rot(p)}</button>`).join("")}</div>
         <div class="ds-botoes"><button class="btn pequeno primario" data-acao="descanso-iniciar">Iniciar</button></div>
         <div class="ds-opcoes"><label class="ds-auto"><input type="checkbox" data-mudar="descanso-auto"${c.auto !== false ? " checked" : ""}> começar ao marcar um exercício</label>
-          <label class="ds-auto"><input type="checkbox" data-mudar="descanso-som"${c.som !== false ? " checked" : ""}> som no fim</label></div>`}`;
+          <label class="ds-auto"><input type="checkbox" data-mudar="descanso-som"${c.som !== false ? " checked" : ""}> som no fim</label>
+          <label class="ds-auto">botões de carga: <select class="ds-passo" data-mudar="passo-carga" aria-label="Quanto os botões − e + mudam a carga">${[1, 2, 2.5, 5].map((v) => `<option value="${v}"${v === passoCarga() ? " selected" : ""}>± ${String(v).replace(".", ",")} kg</option>`).join("")}</select></label></div>`}`;
   }
   function desenhar() {
     const noTreino = App().rota().secao === "treino";
@@ -140,7 +142,8 @@
   });
   App().registrarMudancas({
     "descanso-auto": (el) => { cfg().auto = el.checked; A.salvarDados(App().dados(), true, true); },
-    "descanso-som": (el) => { cfg().som = el.checked; A.salvarDados(App().dados(), true, true); }
+    "descanso-som": (el) => { cfg().som = el.checked; A.salvarDados(App().dados(), true, true); },
+    "passo-carga": (el) => { const d = App().dados(); d.config.treino = Object.assign({}, d.config.treino, { passoCarga: Number(el.value) || 2.5 }); App().salvar("Botões de carga: ± " + String(el.value).replace(".", ",") + " kg.", { semIntegracao: true }); }
   });
 
   global.Descanso = { iniciar, parar, rodando, lerDescanso };

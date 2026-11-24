@@ -138,7 +138,8 @@
       novidadesVistas: null, // última versão cujas novidades a pessoa já viu
       navegacao: navegacaoPadrao(),
       dicas: { ativo: true, ocultaEm: null, salto: 0 }, // "dica do dia" na tela Hoje
-      descanso: { segundos: 60, auto: true, som: true } // cronômetro de descanso no treino
+      descanso: { segundos: 60, auto: true, som: true }, // cronômetro de descanso no treino
+      treino: { passoCarga: 2.5 } // quanto os botões − e + mudam a carga
     };
   }
   function esquemaVazio() {
@@ -292,6 +293,7 @@
     ["ordemMenu", "fabOrdem", "fabOcultos"].forEach((k) => { if (!Array.isArray(d.config.navegacao[k])) d.config.navegacao[k] = []; });
     d.config.dicas = Object.assign({}, cfg.dicas, (d.config && d.config.dicas) || {});
     d.config.descanso = Object.assign({}, cfg.descanso, (d.config && d.config.descanso) || {});
+    d.config.treino = Object.assign({}, cfg.treino, (d.config && d.config.treino) || {});
     if (!d.config.tutoriais || typeof d.config.tutoriais !== "object") d.config.tutoriais = {};
     const hj = (d.config && d.config.hoje) || {};
     d.config.hoje = Object.assign({}, cfg.hoje, hj);

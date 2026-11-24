@@ -321,7 +321,7 @@
     const cont = () => document.getElementById("conteudo");
     const rolaDeLado = (el) => {
       for (; el && el !== document.body; el = el.parentElement) {
-        if (el.matches && el.matches("input, textarea, select, canvas, [data-sem-deslize], .abas, .chips-filtro, .seg-opcoes, .atalhos-ajustes, .ordenaveis, [contenteditable]")) return true;
+        if (el.matches && el.matches("input, textarea, select, canvas, [data-sem-deslize], [data-sw], .abas, .chips-filtro, .seg-opcoes, .atalhos-ajustes, .ordenaveis, [contenteditable]")) return true;
         if (el.scrollWidth > el.clientWidth + 6) { const o = getComputedStyle(el).overflowX; if (o === "auto" || o === "scroll") return true; }
       }
       return false;

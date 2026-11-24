@@ -70,7 +70,8 @@
     let blob = null, pose = f ? f.pose : (st.pose || "frente");
     const m = UI.abrirModal(`<div id="fotoRaiz"><h3>${f ? "Editar foto" : "Nova foto"}</h3>
       <div class="ft-previa" id="ftPrevia">${f ? quadro(f, "grande") : `<span class="ft-vazia">📸<small>Escolha ou tire uma foto</small></span>`}</div>
-      ${f ? "" : `<div class="botoes-linha ft-origem"><label class="btn primario">${UI.svg("mais")}Tirar foto<input type="file" accept="image/*" capture="environment" hidden></label><label class="btn">Escolher da galeria<input type="file" accept="image/*" hidden></label></div>`}
+      ${f ? "" : `<div class="botoes-linha ft-origem"><button type="button" class="btn primario" id="ftCamera">📸 Tirar foto</button><label class="btn">Escolher da galeria<input type="file" accept="image/*" hidden></label><input type="file" accept="image/*" capture="environment" hidden id="ftCaptura"></div>
+      <p class="ajuda ft-guia-dica" id="ftGuiaDica" hidden>A câmera mostra a sua última foto de <b></b> transparente por cima, para você se alinhar.</p>`}
       <div class="par">
         <div class="campo"><label for="ft_data">Data</label><input id="ft_data" type="date" max="${N.hoje(0)}" value="${esc(f ? f.data : N.hoje(0))}"></div>
         <div class="campo"><label>Pose</label><div id="ftPose"></div></div>
@@ -79,15 +80,31 @@
       <p class="ajuda">Dica: mesmo lugar, mesma luz e mesma distância deixam a comparação muito mais clara.</p>
       ${UI.botoesModal(!!f)}</div>`, { semFoco: true });
     const raiz = m.querySelector("#fotoRaiz");
-    const desenharPose = () => { raiz.querySelector("#ftPose").innerHTML = global.Personalizar.seg("ft-pose", POSES, pose); };
+    // a última foto com a mesma pose vira a "foto guia" da câmera
+    const guiaDaPose = () => ordenadas(d).filter((x) => x.pose === pose).pop() || null;
+    const desenharPose = () => {
+      raiz.querySelector("#ftPose").innerHTML = global.Personalizar.seg("ft-pose", POSES, pose);
+      const dica = raiz.querySelector("#ftGuiaDica");
+      if (dica) { const g = guiaDaPose(); dica.hidden = !g || !global.Camera || !global.Camera.suportada(); if (g) dica.querySelector("b").textContent = rotPose(pose).toLowerCase() + " (" + UI.dataCurta(g.data) + ")"; }
+    };
+    const usar = (arq) => {
+      raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⏳<small>Preparando a foto…</small></span>`;
+      IM.reduzir(arq).then((b) => { blob = b; raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-quadro grande"><img class="carregada" src="${URL.createObjectURL(b)}" alt="Prévia"></span>`; })
+        .catch((err) => { raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⚠️<small>${esc(err.message)}</small></span>`; });
+    };
+    const btnCam = raiz.querySelector("#ftCamera");
+    if (btnCam) btnCam.onclick = () => {
+      const CAM = global.Camera, g = guiaDaPose();
+      if (!CAM || !CAM.suportada()) { raiz.querySelector("#ftCaptura").click(); return; }
+      (g ? IM.url(chave(g)).catch(() => null) : Promise.resolve(null))
+        .then((url) => CAM.tirarFoto({ titulo: "Foto de " + rotPose(pose).toLowerCase(), guiaUrl: url }))
+        .then((b) => { if (b && raiz.isConnected) usar(b); });
+    };
     desenharPose();
     raiz.addEventListener("click", (e) => { const b = e.target.closest("[data-acao='ft-pose']"); if (b) { pose = b.dataset.k; desenharPose(); } });
     raiz.addEventListener("change", (e) => {
       const arq = e.target.type === "file" && e.target.files[0];
-      if (!arq) return;
-      raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⏳<small>Preparando a foto…</small></span>`;
-      IM.reduzir(arq).then((b) => { blob = b; raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-quadro grande"><img class="carregada" src="${URL.createObjectURL(b)}" alt="Prévia"></span>`; })
-        .catch((err) => { raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⚠️<small>${esc(err.message)}</small></span>`; });
+      if (arq) usar(arq);
     });
     raiz.querySelector("#btnSalvar").onclick = () => {
       const data = UI.valor("ft_data") || N.hoje(0);

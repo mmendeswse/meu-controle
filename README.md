@@ -10,6 +10,22 @@ incluído no projeto para funcionar offline).
 mesma ideia de que **tudo que pode ser calculado é calculado**, nunca
 digitado.
 
+## Novidades da versão 4.2 (celular)
+
+- **Leitor de código de barras** (`js/camera.js`, `js/escanear.js`): câmera dentro do app;
+  usa o leitor do navegador (Chrome/Android) ou a biblioteca aberta zxing-wasm
+  (`js/vendor/barcode-detector.js` + `zxing_reader.wasm`, licença MIT), carregada só na
+  primeira leitura. Consulta o **Open Food Facts** (base aberta, sem cadastro) e preenche
+  alimento ou produto. Dá para digitar o código à mão.
+- **Modo mercado** (`js/mercado.js`): a lista do mês em tela cheia, por seção, com o total do
+  carrinho, “quanto pagou”, “não achei”, escanear para marcar e tela sempre acesa.
+- **Arrastar itens** (`js/deslizar.js`): lista de compras, refeições e modo mercado.
+- **O de sempre** (`js/sugestoes.js`): registra em um toque a refeição que você mais repete.
+- **Foto guia**: a última foto da mesma pose aparece transparente na câmera; temporizador.
+- **Toque** (`js/toque.js`): janelas fecham arrastando para baixo, Salvar fixo no rodapé, e
+  botões − / + em peso, medidas, séries, repetições e carga (passo da carga ajustável).
+  No celular, cada exercício do treino vira um cartão. Estilos em `css/v42.css`.
+
 ## Novidades da versão 4.1
 
 - **Fotos de evolução** (`js/fotos.js`, Corpo → Fotos): fotos com data e pose, “antes e

@@ -42,7 +42,8 @@
     const n = AL.nutricaoRefeicao(d, r.id);
     const custo = AL.custoRefeicao(d, r.id);
     const proximo = r.status === "Realizada" ? "Planejada" : "Realizada";
-    return `<article class="refeicao ${r.status === "Realizada" ? "feita" : r.status === "Pulada" ? "pulada" : ""}">
+    const DS = window.Deslizar, sw = DS ? DS.attrs({ dir: { acao: "status-refeicao", dados: { id: r.id, status: proximo }, rot: proximo === "Realizada" ? "✓ Comi" : "↩ Desmarcar", cor: proximo === "Realizada" ? "var(--up)" : "var(--acc)" }, esq: { acao: "excluir-refeicao", dados: { id: r.id }, rot: "Excluir 🗑", cor: "var(--down)" } }) : "";
+    return `<article class="refeicao ${r.status === "Realizada" ? "feita" : r.status === "Pulada" ? "pulada" : ""}"${sw}>
       <header>
         <button class="ref-check" data-acao="status-refeicao" data-id="${r.id}" data-status="${proximo}" title="${r.status === "Realizada" ? "Desmarcar" : "Marcar como realizada"}" aria-label="${r.status === "Realizada" ? "Desmarcar refeição" : "Marcar refeição como realizada"}">${r.status === "Realizada" ? "✓" : ""}</button>
         <div class="ref-titulo"><b>${N.EMOJI_REFEICAO[r.tipo] || ""} ${esc(r.tipo)}</b><small>${r.horario ? esc(r.horario) + " · " : ""}${esc(r.status)}</small></div>
@@ -68,7 +69,9 @@
     const blocos = N.TIPOS_REFEICAO.map((t) => {
       const doTipo = refs.filter((r) => r.tipo === t);
       if (doTipo.length) return doTipo.map((r) => cartaoRefeicao(d, r)).join("");
-      return `<button class="refeicao-vazia" data-acao="nova-refeicao" data-data="${data}" data-tipo="${t}"><span>${N.EMOJI_REFEICAO[t]} ${t}</span><span class="dim">+ adicionar</span></button>`;
+      const sempre = window.Sugestoes ? window.Sugestoes.chipDiario(d, data, t) : "";
+      const vazia = `<button class="refeicao-vazia" data-acao="nova-refeicao" data-data="${data}" data-tipo="${t}"><span>${N.EMOJI_REFEICAO[t]} ${t}</span><span class="dim">+ adicionar</span></button>`;
+      return sempre ? `<div class="refeicao-vazia-linha">${vazia}${sempre}</div>` : vazia;
     }).join("");
     const favs = d.favoritas.slice(0, 6);
     return UI.card({
@@ -211,7 +214,7 @@
     const semNutri = d.alimentos.filter((a) => !AL.temNutricao(a)).length;
     return UI.card({
       titulo: "Alimentos cadastrados", sub: `${d.alimentos.length} ${UI.plural(d.alimentos.length, "alimento", "alimentos")}${semNutri ? ` · ${semNutri} sem valores nutricionais` : ""}`,
-      acoes: UI.botao("novo-alimento", "Alimento", { classe: "primario", icone: "mais" }),
+      acoes: UI.botao("escanear", "Escanear", { icone: "codigo" }) + UI.botao("novo-alimento", "Alimento", { classe: "primario", icone: "mais" }),
       corpo: (d.alimentos.length ? `<div class="filtros-linha"><label class="busca">${UI.svg("buscar")}<input type="search" placeholder="Buscar alimento ou marca" value="${esc(st.busca)}" data-digitar="busca-alimento" aria-label="Buscar alimento"></label>
         <div class="chips-filtro"><button class="${!st.cat ? "ativo" : ""}" data-acao="cat-alimento" data-k="">Todos</button>${cats.map((c) => `<button class="${st.cat === c ? "ativo" : ""}" data-acao="cat-alimento" data-k="${esc(c)}">${N.EMOJI_CATEGORIA[c]} ${esc(c)}</button>`).join("")}</div></div>` : "") +
         `<div id="tabelaAlimentos">${tabela(d)}</div>`
