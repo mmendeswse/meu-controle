@@ -109,11 +109,14 @@
   function planejador(d) {
     const ini = st.semana, hj = N.hoje(0);
     const meta = AL.metaDiaria(d, "kcal");
+    // no celular aparece um dia por vez: o escolhido, ou hoje, ou o 1º da semana
+    const dias = N.intervalo(ini, N.addDias(ini, 6));
+    const sel = dias.indexOf(st.diaPlan) !== -1 ? st.diaPlan : dias.indexOf(hj) !== -1 ? hj : ini;
     const cols = N.intervalo(ini, N.addDias(ini, 6)).map((data) => {
       const plan = AL.planejadoDoDia(d, data);
       const temRef = AL.refeicoesNoDia(d, data).length > 0;
       const desvio = meta && plan.kcal ? (plan.kcal - meta) / meta : null;
-      return `<div class="plan-dia ${data === hj ? "hoje" : ""} ${data < hj ? "passado" : ""}">
+      return `<div class="plan-dia ${data === hj ? "hoje" : ""} ${data < hj ? "passado" : ""}${data === sel ? " sel" : ""}">
         <div class="plan-cab"><b>${N.DIA_CURTO[N.diaSemana(data)]}</b><span>${UI.dataCurta(data)}</span></div>
         ${N.TIPOS_REFEICAO.map((t) => slot(d, data, t)).join("")}
         <div class="plan-total ${desvio == null ? "" : Math.abs(desvio) <= 0.1 ? "ok" : "fora"}" title="${meta ? "Meta: " + UI.numAuto(meta, 0) + " kcal" : "Defina uma meta de calorias em Metas"}">
@@ -131,7 +134,11 @@
       <span class="nav-rotulo">${UI.dataCurta(ini)} – ${UI.dataCurta(fim)}</span>
       <button class="btn pequeno" data-acao="semana-ref" data-delta="1" aria-label="Próxima semana">›</button>
       <button class="btn pequeno ${ini === N.inicioSemana() ? "primario" : ""}" data-acao="semana-ref" data-hoje="1">Esta semana</button></div>`;
-    return UI.card({ titulo: "Cardápio da semana", sub: "toque numa refeição para montar ou editar · nutrição calculada sozinha", acoes: nav, corpo: `<div class="planejador">${cols}</div>`, classe: "card-planejador" });
+    const escolha = `<div class="plan-dias-movel" role="tablist" aria-label="Dia da semana">${dias.map((data) => {
+      const k = AL.planejadoDoDia(d, data).kcal;
+      return `<button role="tab" aria-selected="${data === sel}" class="${data === sel ? "ativo" : ""}${data === hj ? " hoje" : ""}" data-acao="plan-dia-movel" data-data="${data}"><small>${N.DIA_CURTO[N.diaSemana(data)].charAt(0)}</small><b>${Number(data.slice(8, 10))}</b><i class="${k ? "tem" : ""}"></i></button>`;
+    }).join("")}</div>`;
+    return UI.card({ titulo: "Cardápio da semana", sub: "toque numa refeição para montar ou editar · nutrição calculada sozinha", acoes: nav, corpo: `${escolha}<div class="planejador">${cols}</div>`, classe: "card-planejador" });
   }
 
   function favoritas(d) {
@@ -238,6 +245,7 @@
   });
 
   App.registrarAcoes({
+    "plan-dia-movel": (el) => { st.diaPlan = el.dataset.data; App.renderizar(); },
     "aba-alimentacao": (el) => App.ir("alimentacao", el.dataset.k === "diario" ? null : el.dataset.k, { manterRolagem: true }),
     "dia-alimentacao": (el) => { st.data = el.dataset.hoje ? N.hoje(0) : N.addDias(st.data, Number(el.dataset.delta)); App.renderizar(); },
     "cat-alimento": (el) => { st.cat = el.dataset.k; App.renderizar(); },

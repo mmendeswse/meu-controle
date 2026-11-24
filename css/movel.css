@@ -1,0 +1,222 @@
+/* =======================================================================
+   movel.css — Meu Controle 4.3: o app encaixado na tela do celular
+   ======================================================================= */
+
+/* ---- nada rola de lado; sem zoom por toque duplo; letra sem "inflar" ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+html, body { overflow-x: clip; }
+@supports not (overflow: clip) { body { overflow-x: hidden; } }
+img, svg, canvas, video { max-width: 100%; }
+
+/* o iPhone dá zoom sozinho em campos com letra menor que 16 px */
+@media (max-width: 860px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea, .sel, .inp-mini, .busca input { font-size: 16px !important; }
+}
+
+/* janelas: a altura real da tela (sem a barra do navegador do iPhone) */
+@supports (height: 100dvh) {
+  @media (max-width: 640px) { .modal, .modal.largo, .modal.extra-largo { max-height: 92dvh; } }
+  .ft-quadro.inteira img { max-height: 68dvh; }
+  .pd-foto.inteira img { max-height: 56dvh; }
+}
+
+/* =======================================================================
+   celular (até 640 px)
+   ======================================================================= */
+@media (max-width: 640px) {
+  /* ---- respiro e grade -------------------------------------------------- */
+  #conteudo { padding-left: max(14px, env(safe-area-inset-left)) !important; padding-right: max(14px, env(safe-area-inset-right)) !important; padding-top: 14px !important; }
+  .grid { gap: 12px !important; margin-bottom: 12px !important; }
+
+  /* ---- cabeçalho da tela: título, abas na largura toda, botões com texto -- */
+  .cabecalho-pagina { flex-direction: column; align-items: stretch !important; gap: 12px; margin: 0 0 14px !important; }
+  .cabecalho-pagina h1 { font-size: 30px !important; }
+  .cabecalho-pagina > div:first-child .sub { display: none; }
+  .cabecalho-pagina .cab-acoes, .cabecalho-pagina .acoes-cab { width: 100%; gap: 8px; }
+  .cabecalho-pagina .cab-acoes > .abas { flex: 1 0 100%; }
+  .cabecalho-pagina > .abas { width: 100%; }
+  .cabecalho-pagina .btn { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+  .cabecalho-pagina .btn .btn-txt, .card > header .acoes .btn .btn-txt, .barra-ferramentas .btn .btn-txt { display: inline !important; }
+  .card > header .acoes .btn { min-height: 38px; padding: 7px 12px; font-size: 13.5px; }
+
+  /* abas: dividem a largura; se não couberem, rolam com um esmaecido na borda */
+  .abas { display: flex !important; width: 100%; max-width: 100%; padding: 3px !important; }
+  .abas button { flex: 1 0 auto; padding: 8px 10px !important; font-size: 14px !important; text-align: center; justify-content: center; }
+  .abas.rola { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 26px), transparent 100%); scroll-snap-type: x proximity; }
+  .abas.rola.no-inicio { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%); }
+  .abas.rola.no-fim { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px); mask-image: linear-gradient(to right, transparent 0, #000 18px); }
+  .abas.rola button { scroll-snap-align: center; }
+  .abas-sec button { flex: 0 0 auto; }
+
+  /* ---- cartões ----------------------------------------------------------- */
+  .card > header { padding: 16px 16px 6px !important; }
+  .card h2 { font-size: 18px !important; }
+  .card header .sub { font-size: 13px !important; }
+  .card > .body.pad, .card > .body > .body.pad { padding: 6px 16px 16px !important; }
+  .card > .foot { padding: 12px 16px; }
+
+  /* ---- indicadores em duas colunas --------------------------------------- */
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; margin-bottom: 12px !important; }
+  .kpi-row > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .kpi { padding: 12px 14px !important; border-radius: 16px; }
+  .kpi-rotulo { font-size: 12.5px !important; margin-bottom: 6px !important; white-space: normal !important; line-height: 1.3; }
+  .kpi-valor { font-size: 22px !important; }
+  .kpi-sub, .kpi-delta { font-size: 12px !important; line-height: 1.35; }
+  .kpi-corpo { gap: 10px !important; }
+  .kpi-gauge { width: 44px !important; height: 44px !important; }
+  .kpi-gauge svg { width: 44px; height: 44px; }
+  .kpi-gauge-txt { font-size: 10.5px !important; }
+  .inp-dur { width: 72px; }
+
+  /* ---- faixa "dados de exemplo": mais discreta ----------------------------- */
+  .faixa-demo { padding: 10px 12px !important; font-size: 13px !important; gap: 8px !important; margin-bottom: 12px !important; border-radius: 14px !important; }
+  .faixa-demo .acoes { gap: 6px !important; }
+  .faixa-demo .btn { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+
+  /* ---- tabelas largas viram cartões ---------------------------------------- */
+  .tabela-movel { overflow: visible !important; max-height: none !important; padding: 2px 12px 10px !important; }
+  .tabela-movel > .hd, .tabela-movel thead { display: none !important; }
+  .tabela-movel table, .tabela-movel tbody { display: block; width: 100%; }
+  .tabela-movel .lm { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)) !important; gap: 8px 12px; min-width: 0 !important; width: auto !important;
+    position: relative; padding: 12px 14px !important; margin: 0 0 8px; border: none !important; border-radius: 14px; background: var(--painel-2); align-items: start; }
+  .tabela-movel .lm > * { min-width: 0; padding: 0 !important; border: none !important; text-align: left !important; justify-content: flex-start !important; white-space: normal !important; overflow-wrap: anywhere; font-size: 14.5px; }
+  .tabela-movel .lm > .cel-titulo { grid-column: 1 / -1; order: -1; padding-right: 76px !important; font-size: 15.5px; font-weight: 600; color: var(--texto); }
+  .tabela-movel .lm > .cel-titulo .nm { white-space: normal; font-size: 15.5px; }
+  .tabela-movel .lm > .cel-acoes { position: absolute; top: 6px; right: 6px; }
+  .tabela-movel .lm > .cel-vazia { display: none !important; }
+  .tabela-movel .lm > [data-rot]:not(.cel-titulo):not(.cel-acoes)::before { content: attr(data-rot); display: block; margin-bottom: 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; color: var(--dim); }
+  .tabela-movel .lm.clicavel:active { background: var(--painel-3); }
+  .tabela-movel .lm .sub { white-space: normal; }
+  .tabela-movel .grupo-cab { margin: 10px 2px 6px; }
+  /* a grade semanal dos remédios: mais estreita para caber */
+  .rem-semana th, .rem-semana td { padding: 6px 3px !important; font-size: 12.5px; }
+  .rem-semana td:first-child, .rem-semana th:first-child { max-width: 120px; white-space: normal; }
+
+  /* ---- Compras: as três caixas de situação cabem lado a lado ----------------- */
+  .pilulas-st { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .pilulas-st > :nth-child(n+4) { grid-column: 1 / -1; }
+  .pilula-st { min-width: 0 !important; padding: 8px 10px !important; }
+  .pilula-st b { white-space: normal; font-size: 12.5px !important; line-height: 1.3; overflow-wrap: anywhere; }
+  .filtros-linha { gap: 8px !important; }
+  .filtros-linha .busca, .filtros-linha .sel { flex: 1 1 100%; max-width: none; }
+
+  /* ---- explicações longas: duas linhas + "ver mais" ------------------------- */
+  .recolhivel:not(.aberto) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .ver-mais { display: inline-block; margin: -2px 0 6px; padding: 4px 0; color: var(--c-hoje); font-size: 13px; font-weight: 600; }
+
+  /* ---- Corpo e Metas: blocos mais compactos ---------------------------------- */
+  .comparacao { gap: 10px !important; padding: 0 12px 12px !important; }
+  .comp-bloco { padding: 12px 14px !important; }
+  .meta-card { padding: 14px !important; }
+  .meta-valores { gap: 8px !important; }
+
+  /* ---- gráficos um pouco mais baixos ----------------------------------------- */
+  .grafico { max-height: 230px; }
+}
+@media (min-width: 641px) { .ver-mais { display: none; } }
+
+/* telas bem estreitas (iPhone SE, Android compactos) */
+@media (max-width: 380px) {
+  .cabecalho-pagina h1 { font-size: 27px !important; }
+  .abas button { padding: 8px 8px !important; font-size: 13.5px !important; }
+  .kpi-valor { font-size: 20px !important; }
+  .tabela-movel .lm { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)) !important; }
+}
+
+/* ---- tabelas: "modo lista" e "Mostrar todos" ------------------------------ */
+.lm-quebra, .lm-todos { display: none; }
+@media (max-width: 640px) {
+  .tabela-movel .lm { width: 100% !important; box-sizing: border-box; }
+  .tabela-movel.limitada .lm.lm-extra, .tabela-movel.limitada.modo-lista .lm.lm-extra { display: none !important; }
+  /* a linha inteira já abre a edição (e o Excluir fica no formulário) */
+  .tabela-movel .lm.clicavel > .cel-acoes { display: none !important; }
+  .tabela-movel:not(.modo-lista) .lm.clicavel > .cel-titulo { padding-right: 0 !important; }
+  .lm-todos { display: flex; justify-content: center; width: calc(100% - 24px); margin: 0 12px 12px; min-height: 42px; }
+
+  .tabela-movel.modo-lista .lm { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 3px 0; padding: 11px 14px !important; }
+  .modo-lista .lm > .cel-titulo { flex: 1 1 0; order: -2; padding-right: 10px !important; font-size: 15.5px; }
+  .modo-lista .lm > .cel-titulo .sub { font-size: 12.5px; }
+  .modo-lista .lm > .cel-valor { order: -1; flex: none; max-width: 48%; font-weight: 700; font-size: 15.5px; color: var(--texto); text-align: right !important; }
+  .modo-lista .lm > .cel-valor.com-rot::after { content: " " attr(data-rot); font-weight: 500; font-size: 12.5px; color: var(--dim); }
+  .modo-lista .lm > .cel-valor .sub, .modo-lista .lm > .cel-valor small { display: inline; margin-left: 3px; }
+  .modo-lista .lm > .lm-quebra { display: block; flex: 0 0 100%; height: 0; order: 0; }
+  .modo-lista .lm > .cel-meta { order: 1; flex: 0 1 auto; font-size: 13px !important; color: var(--texto-2); }
+  .modo-lista .lm > .cel-meta .sub { display: inline; }
+  .modo-lista .lm > .cel-meta::before { content: "· " attr(data-rot) " " !important; display: inline !important; font-size: 12px !important; color: var(--dim); font-weight: 500 !important; margin: 0 0 0 6px !important; }
+  .modo-lista .lm > .cel-meta1::before { content: attr(data-rot) " " !important; margin-left: 0 !important; }
+  .modo-lista .lm > .cel-meta .tag { font-size: 11px; padding: 1px 6px; }
+  .modo-lista .lm > .cel-barra { order: 2; flex: 0 0 100%; margin-top: 6px; }
+  .modo-lista .lm > .cel-barra::before { display: none !important; }
+  .modo-lista .lm > .cel-acoes { position: static; order: 3; margin-left: auto; }
+  .modo-lista .lm > .cel-valor::before { display: none !important; }
+}
+
+/* ---- cardápio da semana: um dia por vez no celular ---------------------- */
+.plan-dias-movel { display: none; }
+@media (max-width: 640px) {
+  .plan-dias-movel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 4px 12px 12px; }
+  .plan-dias-movel button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 12px; color: var(--texto-2); min-height: 56px; }
+  .plan-dias-movel small { font-size: 11.5px; font-weight: 700; color: var(--dim); }
+  .plan-dias-movel b { font-size: 16px; }
+  .plan-dias-movel i { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+  .plan-dias-movel i.tem { background: var(--c-comer, #FF9F0A); }
+  .plan-dias-movel button.hoje b { color: var(--c-comer, #FF9F0A); }
+  .plan-dias-movel button.ativo { background: var(--c-comer, #FF9F0A); color: #000; }
+  .plan-dias-movel button.ativo small, .plan-dias-movel button.ativo b { color: #000; }
+  .plan-dias-movel button.ativo i.tem { background: #000; }
+  .planejador .plan-dia:not(.sel) { display: none !important; }
+  .planejador { display: block !important; padding: 0 12px 12px !important; overflow: visible !important; }
+  .planejador .plan-dia { width: auto !important; min-width: 0 !important; }
+  .card-planejador .nav-data { flex-wrap: wrap; }
+}
+
+/* ---- lista de compras: seletor ao lado da quantidade --------------------- */
+@media (max-width: 640px) {
+  .linha-compra { grid-template-areas: "nome valor" "qtd seg" !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: center; row-gap: 8px !important; }
+  .linha-compra .lc-qtd { font-size: 13px !important; }
+  .linha-compra .lc-seg { justify-self: end; }
+  .linha-compra .seg-compra { width: auto !important; }
+  .linha-compra .seg-compra button { flex: none !important; padding: 7px 10px !important; font-size: 12.5px; min-height: 34px; }
+}
+@media (max-width: 640px) {
+  .planejador .plan-dia { width: 100% !important; max-width: none !important; flex: none !important; }
+  .linha-compra .lc-nome .sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .linha-compra .lc-valor small { display: none; }
+  .linha-compra { padding: 10px 12px !important; }
+}
+@media (max-width: 640px) {
+  .linha-compra { grid-template-columns: minmax(0, 1fr) auto auto !important; grid-template-areas: "nome nome valor" "qtd seg seg" !important; column-gap: 10px; }
+}
+@media (max-width: 640px) {
+  .ver-mais { display: block; text-align: left; }
+  .ver-mais[hidden] { display: none !important; }
+  /* evolução corporal: primeira | atual | meta lado a lado */
+  .comp-bloco { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px !important; align-items: start; }
+  .comp-bloco > :not(.comp-linha) { grid-column: 1 / -1; }
+  .comp-bloco > .comp-seta { display: none !important; }
+  .comp-bloco > h3 { margin: 0 0 2px !important; }
+  .comp-linha { display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 1px !important; min-width: 0; }
+  .comp-linha .comp-rot { font-size: 11.5px !important; width: auto !important; }
+  .comp-linha b { font-size: 19px !important; line-height: 1.15; white-space: nowrap; }
+  .comp-linha small { font-size: 11.5px; }
+  .comp-status { margin-top: 6px; }
+}
+
+/* ---- tela Hoje: título com a largura toda; "?" e 🔥 na linha da data ------ */
+@media (max-width: 640px) {
+  .cab-hoje { display: block !important; position: relative; margin: 0 0 16px !important; }
+  .cab-hoje .cab-direita { position: absolute; top: -6px; right: 0; gap: 8px; }
+  .cab-hoje .cab-direita .avatar { display: none; }
+  .cab-hoje .cab-data { padding-right: 120px; min-height: 30px; line-height: 30px; }
+  .cab-hoje h1 { font-size: 30px !important; }
+  .cab-frase { font-size: 14.5px !important; margin-top: 6px !important; }
+}
+@media (max-width: 380px) { .cab-hoje h1 { font-size: 27px !important; } }
+
+/* filtros por categoria: uma fileira que rola de lado */
+@media (max-width: 640px) {
+  .chips-filtro { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; gap: 6px !important; margin: 0; padding: 0 0 2px; width: 100%; max-width: 100%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); }
+  .chips-filtro::-webkit-scrollbar { display: none; }
+  .chips-filtro button { flex: none; white-space: nowrap; }
+}

@@ -531,14 +531,13 @@
   // "O que há de novo": aparece uma vez depois de uma atualização
   // ---------------------------------------------------------------------
   const NOVIDADES = {
-    versao: "4.2",
+    versao: "4.3",
     itens: [
-      ["📷", "Leitor de código de barras", "Toque em <b>Escanear</b> (botão +, Alimentos ou Produtos): nome, marca e calorias vêm sozinhos da base Open Food Facts."],
-      ["🛒", "Modo mercado", "Em Compras: a lista em tela cheia, por seção, com o total do carrinho somando na hora e a tela sempre acesa."],
-      ["👉", "Arrastar itens", "Na lista de compras e nas refeições, arraste para a direita (comprei / comi) ou para a esquerda (já tenho / excluir)."],
-      ["↺", "O de sempre", "O app aprende as refeições que você repete e oferece registrar com um toque, na tela Hoje e no Diário."],
-      ["👤", "Foto guia", "Nas fotos de evolução, a última foto aparece transparente na câmera para você se alinhar. Com temporizador."],
-      ["➕", "Botões − e +", "Peso, medidas, séries, repetições e carga sem abrir o teclado. Formulários fecham arrastando para baixo."]
+      ["📱", "Encaixado na tela do celular", "Nada mais rola de lado nem dá zoom sem querer. As janelas respeitam a barra do navegador do iPhone."],
+      ["🗂️", "Tabelas viraram listas", "Alimentos, Gastos, Em casa, Histórico do corpo, Treinos e Relatórios: cartões fáceis de ler, com “Mostrar todos” nas listas longas."],
+      ["🗓️", "Cardápio um dia por vez", "Na aba Semana, escolha o dia em S T Q Q S S D no topo."],
+      ["✨", "Telas mais enxutas", "Indicadores em duas colunas, abas na largura da tela, botões com nome, explicações longas em “ver mais” e a lista de compras mais compacta."],
+      ["🔎", "Da versão 4.2", "Leitor de código de barras, modo mercado, arrastar itens, “o de sempre”, foto guia e botões − / +."]
     ]
   };
   function abrirNovidades() {

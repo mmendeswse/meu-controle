@@ -10,6 +10,18 @@ incluído no projeto para funcionar offline).
 mesma ideia de que **tudo que pode ser calculado é calculado**, nunca
 digitado.
 
+## Novidades da versão 4.3 (encaixe no celular)
+
+- **Nada rola de lado** e sem zoom por pinça ou toque duplo; campos com letra de 16 px (o
+  iPhone não dá zoom ao tocar); janelas usam a altura real da tela (`dvh`).
+- **Tabelas viram listas no celular** (`js/movel.js` + `css/movel.css`): cada linha vira um
+  cartão. Tabelas de transações (Alimentos, Extrato, Histórico de preços, Em casa, Compras do
+  cardápio, Treinos) usam o “modo lista” — nome, valor em destaque e detalhes numa linha;
+  listas longas mostram 8 itens e “Mostrar todos”. No computador continuam tabelas.
+- **Densidade**: indicadores em 2 colunas, cabeçalhos com abas na largura toda e botões com
+  nome, explicações longas em “ver mais”, Primeira | Atual | Meta lado a lado no Corpo,
+  cardápio um dia por vez, lista de compras mais compacta e filtros numa fileira.
+
 ## Novidades da versão 4.2 (celular)
 
 - **Leitor de código de barras** (`js/camera.js`, `js/escanear.js`): câmera dentro do app;
