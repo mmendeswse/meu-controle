@@ -123,10 +123,10 @@
     return new Promise((resolver) => {
       const el = montar(`<video class="cam-video" playsinline muted></video>
         <div class="cam-mira"><i></i><span>Aponte para o código de barras</span></div>
-        <div class="cam-topo"><button class="cam-btn" data-cam="fechar" aria-label="Fechar">✕</button><b>${esc(opc.titulo || "Ler código de barras")}</b><button class="cam-btn" data-cam="luz" aria-label="Lanterna" hidden>🔦</button></div>
+        <div class="cam-topo"><button class="cam-btn" data-cam="fechar" aria-label="Fechar">${UI.svg("fechar")}</button><b>${esc(opc.titulo || "Ler código de barras")}</b><button class="cam-btn" data-cam="luz" aria-label="Lanterna" hidden>${UI.svg("lanterna")}</button></div>
         <div class="cam-base">
           <p class="cam-status" aria-live="polite">Abrindo a câmera…</p>
-          <form class="cam-manual"><input inputmode="numeric" autocomplete="off" placeholder="ou digite os números do código" aria-label="Digitar o código de barras" maxlength="20"><button class="btn primario pequeno">OK</button></form>
+          <form class="cam-manual"><input inputmode="numeric" autocomplete="off" placeholder="Ou digite os números" aria-label="Digitar o código de barras" maxlength="20"><button class="btn primario pequeno">OK</button></form>
         </div>`, "cam-codigo");
       st.fechar = resolver;
       const video = el.querySelector("video"), status = el.querySelector(".cam-status");
@@ -185,12 +185,12 @@
         ${opc.guiaUrl ? `<img class="cam-guia" src="${esc(opc.guiaUrl)}" alt="">` : ""}
         <div class="cam-grade" aria-hidden="true"></div>
         <div class="cam-contagem" aria-live="assertive"></div>
-        <div class="cam-topo"><button class="cam-btn" data-cam="fechar" aria-label="Fechar">✕</button><b>${esc(opc.titulo || "Tirar foto")}</b><button class="cam-btn" data-cam="virar" aria-label="Trocar de câmera">⟲</button></div>
+        <div class="cam-topo"><button class="cam-btn" data-cam="fechar" aria-label="Fechar">${UI.svg("fechar")}</button><b>${esc(opc.titulo || "Tirar foto")}</b><button class="cam-btn" data-cam="virar" aria-label="Trocar de câmera">${UI.svg("sync")}</button></div>
         <div class="cam-base">
           <p class="cam-status" aria-live="polite">Abrindo a câmera…</p>
           <div class="cam-opcoes">
-            ${opc.guiaUrl ? `<button class="cam-chip" data-cam="guia" aria-label="Transparência da foto guia">👤 guia <b>35%</b></button>` : ""}
-            <button class="cam-chip" data-cam="timer" aria-label="Temporizador">⏱️ <b>sem timer</b></button>
+            ${opc.guiaUrl ? `<button class="cam-chip" data-cam="guia" aria-label="Transparência da foto guia">Guia <b>35%</b></button>` : ""}
+            <button class="cam-chip" data-cam="timer" aria-label="Temporizador">${UI.svg("relogio")}<b>Sem espera</b></button>
           </div>
           <button class="cam-disparo" data-cam="disparar" aria-label="Tirar a foto" disabled><i></i></button>
         </div>`, "cam-foto");
@@ -230,7 +230,7 @@
         const k = b.dataset.cam;
         if (k === "virar") { frente = !frente; ligar(); }
         else if (k === "guia") { guia = guia === 0.35 ? 0.6 : guia === 0.6 ? 0 : 0.35; aplicarGuia(); }
-        else if (k === "timer") { timer = timer === 0 ? 3 : timer === 3 ? 10 : 0; b.querySelector("b").textContent = timer ? timer + " s" : "sem timer"; }
+        else if (k === "timer") { timer = timer === 0 ? 3 : timer === 3 ? 10 : 0; b.querySelector("b").textContent = timer ? timer + " s" : "Sem espera"; }
         else if (k === "disparar") {
           if (st.contagem) { clearInterval(st.contagem); st.contagem = null; el.querySelector(".cam-contagem").textContent = ""; disparo.classList.remove("contando"); return; }
           if (!timer) { capturar(); return; }

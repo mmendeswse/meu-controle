@@ -63,40 +63,40 @@
   }
 
   // o iPhone guarda os dados do app instalado separado dos do Safari
-  const AVISO_IOS = `<div class="aviso-instalar"><b>Já usa o app pelo Safari?</b> No iPhone e no iPad, o app instalado começa vazio — ele não enxerga os dados do Safari. Antes de instalar, faça <b>Ajustes → Fazer backup</b> aqui e depois <b>Restaurar backup</b> dentro do app.</div>`;
+  const AVISO_IOS = `<div class="aviso-instalar"><b>Já usa o app pelo Safari?</b> No iPhone e no iPad, o app instalado começa vazio, porque não enxerga os dados do Safari. Antes de instalar, faça um backup em Ajustes e depois restaure dentro do app instalado.</div>`;
 
   function guiaHTML(sit) {
     switch (sit) {
       case "ios":
-        return `<p class="ajuda" style="margin-top:0">No iPhone e no iPad a instalação é feita pelo menu de compartilhar:</p>` +
+        return `<p class="ajuda">No iPhone e no iPad a instalação é feita pelo menu de compartilhar:</p>` +
           passos([
-            `Toque em <b>Compartilhar</b> ${ICO_COMPARTILHAR} — na barra de baixo (iPhone) ou no topo (iPad). Se não aparecer, toque em <b>⋯</b> primeiro.`,
+            `Toque em <b>Compartilhar</b> ${ICO_COMPARTILHAR} , na barra de baixo (iPhone) ou no topo (iPad). Se não aparecer, toque em <b>⋯</b> primeiro.`,
             `Role a lista e toque em <b>Adicionar à Tela de Início</b> ${ICO_MAIS}.`,
             `Deixe <b>Abrir como App</b> ligado e toque em <b>Adicionar</b>. O ícone do Meu Controle aparece na tela de início.`
           ]) + AVISO_IOS;
       case "ios-safari":
-        return `<p class="ajuda" style="margin-top:0">Nesta versão do iOS, só o <b>Safari</b> consegue instalar apps da web.</p>` +
+        return `<p class="ajuda">Nesta versão do iOS, só o <b>Safari</b> consegue instalar apps da web.</p>` +
           passos([
             `Copie o endereço desta página e abra no <b>Safari</b>.`,
             `Toque em <b>Compartilhar</b> ${ICO_COMPARTILHAR} e depois em <b>Adicionar à Tela de Início</b>.`
           ]) + AVISO_IOS;
       case "mac-safari":
         return passos([
-          `Na barra de menus, clique em <b>Arquivo → Adicionar ao Dock…</b> (ou no botão <b>Compartilhar</b> ${ICO_COMPARTILHAR} → <b>Adicionar ao Dock</b>).`,
+          `Na barra de menus, clique em <b>Arquivo</b> e em <b>Adicionar ao Dock</b>. Pelo botão <b>Compartilhar</b> ${ICO_COMPARTILHAR} também dá.`,
           `Clique em <b>Adicionar</b>. O Meu Controle passa a abrir numa janela própria, pelo Dock ou pelo Launchpad.`
         ]);
       case "firefox":
-        return `<p class="ajuda" style="margin-top:0">O Firefox no computador não instala apps da web. Abra este mesmo endereço no <b>Chrome</b> ou no <b>Edge</b> e clique em <b>Instalar app</b>.</p>
-          <p class="ajuda">Os dados ficam em cada navegador: use <b>Ajustes → Fazer backup</b> aqui e <b>Restaurar backup</b> no outro.</p>`;
+        return `<p class="ajuda">O Firefox no computador não instala apps da web. Abra este mesmo endereço no <b>Chrome</b> ou no <b>Edge</b> e clique em <b>Instalar app</b>.</p>
+          <p class="ajuda">Os dados ficam em cada navegador: faça um <b>backup</b> aqui, em Ajustes, e <b>restaure</b> no outro.</p>`;
       case "arquivo":
-        return `<p class="ajuda" style="margin-top:0">O app só pode ser instalado quando aberto pelo endereço publicado (GitHub Pages), não pelo arquivo <code>index.html</code> no computador.</p>`;
+        return `<p class="ajuda">O app só pode ser instalado quando aberto pelo endereço publicado (GitHub Pages), não pelo arquivo <code>index.html</code> no computador.</p>`;
       case "instalado":
-        return `<p class="ajuda" style="margin-top:0">Você já está usando o app instalado. 🎉</p>`;
+        return `<p class="ajuda">Você já está usando o app instalado.</p>`;
       default:
         return passos([
           ehAndroid()
             ? `Toque no menu <b>⋮</b> do navegador e depois em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).`
-            : `No Chrome ou no Edge, clique no ícone de instalar ${ICO_MAIS} no fim da barra de endereço, ou no menu <b>⋮ → Transmitir, salvar e compartilhar → Instalar página como app</b>.`,
+            : `No Chrome ou no Edge, clique no ícone de instalar ${ICO_MAIS} no fim da barra de endereço, ou no menu <b>⋮</b>, em <b>Transmitir, salvar e compartilhar</b>, <b>Instalar página como app</b>.`,
           `Confirme em <b>Instalar</b>. O Meu Controle ganha ícone próprio e abre em tela cheia, mesmo sem internet.`
         ]);
     }
@@ -110,7 +110,7 @@
   }
 
   function instalar() {
-    document.body.classList.remove("mais-aberto");
+    App.fecharMais();
     if (!pedido) { abrirGuia(); return; }
     const p = pedido;
     pedido = null; // o mesmo pedido só pode ser usado uma vez
@@ -127,24 +127,24 @@
   // ---------------------------------------------------------------------
   function cartaoAjustes() {
     const sit = situacao();
-    const selo = sit === "instalado" ? `<span class="selo-tag selo-entrada">Instalado</span>` : sit === "pronto" ? `<span class="selo-tag selo-pago">Disponível</span>` : "";
+    const selo = sit === "instalado" ? `<span class="selo-tag selo-ok">Instalado</span>` : sit === "pronto" ? `<span class="selo-tag selo-plan">Disponível</span>` : "";
     let corpo;
     if (sit === "instalado") {
-      corpo = `<p>Você está usando o <b>app instalado</b>: ícone próprio, tela cheia e funciona sem internet. As atualizações chegam sozinhas — ao abrir com internet, ou puxando a tela para baixo no iPhone/iPad.</p>`;
+      corpo = `<p>Você está usando o <b>app instalado</b>: ícone próprio, tela cheia e funciona sem internet. As atualizações chegam sozinhas quando você abre com internet.</p>`;
     } else if (sit === "pronto") {
       corpo = `<p>Instale o Meu Controle para ter ícone próprio, tela cheia e abrir sem internet, como um app comum. Ele se atualiza sozinho.</p>
-        <p><button class="btn primario btn-cta-instalar" data-acao="instalar-app">${UI.svg("download")}Instalar app</button></p>`;
+        <p><button class="btn primario" data-acao="instalar-app">${UI.svg("download")}Instalar app</button></p>`;
     } else {
       corpo = guiaHTML(sit);
     }
     return UI.card({ titulo: "Instalar o app", sub: "no computador, celular e tablet", id: "sec-instalar", acoes: selo, corpo: `<div class="pad texto-integ">${corpo}
-      <p class="dim">Cada aparelho guarda os próprios dados. Para levar seus registros de um para outro, use o backup acima.</p></div>` });
+      <p class="ajuda">Cada aparelho guarda os próprios dados. Para levar de um para outro, use o backup ou a sincronização, em Ajustes.</p></div>` });
   }
 
   // ---------------------------------------------------------------------
   // atalhos do ícone: index.html?acao=rapido-peso etc.
   // ---------------------------------------------------------------------
-  const ATALHOS = ["rapido-peso", "rapido-refeicao", "rapido-agua", "rapido-treino", "rapido-compra"];
+  const ATALHOS = ["registrar-abrir", "rapido-peso", "rapido-refeicao", "rapido-agua", "rapido-treino", "rapido-compra", "rapido-sinal"];
   function abrirAtalho() {
     const prm = new URLSearchParams(location.search);
     const acao = prm.get("acao");
@@ -153,13 +153,7 @@
     const resto = prm.toString();
     history.replaceState(null, "", location.pathname + (resto ? "?" + resto : "") + location.hash);
     if (ATALHOS.indexOf(acao) === -1) return;
-    // dispara a mesma ação do botão + (pela delegação de cliques do app)
-    const b = document.createElement("button");
-    b.dataset.acao = acao;
-    b.hidden = true;
-    document.body.appendChild(b);
-    b.click();
-    b.remove();
+    App.acionar(acao, {});
   }
 
   // ---------------------------------------------------------------------

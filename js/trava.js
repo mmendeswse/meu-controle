@@ -167,7 +167,7 @@
     }
     const d = App() && App().dados();
     const nome = d && global.Personalizar ? global.Personalizar.primeiroNome(d) : "";
-    const avatar = d && global.Personalizar ? `<span class="avatar grande${d.config.aparencia.avatarImg ? " com-img" : ""}" style="--av:${global.Personalizar.corHex(d.config.aparencia.avatarCor || "roxo")}">${global.Personalizar.avatarConteudo(d)}</span>` : `<span class="trava-cadeado">🔒</span>`;
+    const avatar = d && global.Personalizar ? `<span class="avatar grande${d.config.aparencia.avatarImg ? " com-img" : ""}" style="--av:${global.Personalizar.corHex(d.config.aparencia.avatarCor || "roxo")}">${global.Personalizar.avatarConteudo(d)}</span>` : `<span class="trava-cadeado">${UI.svg("cadeado")}</span>`;
     const s = ler();
     const t = teclado(el, {
       topo: `<div class="trava-topo">${avatar}</div>`,
@@ -211,8 +211,8 @@
     const caixa = document.createElement("div");
     caixa.className = "trava-esqueci";
     caixa.innerHTML = `<div class="trava-esqueci-caixa"><b>Esqueceu o PIN?</b>
-      <p>Por segurança, o PIN não pode ser recuperado. Para usar o app de novo, os dados <b>deste aparelho</b> serão apagados — inclusive as cópias de segurança internas. Depois você restaura o seu último <b>arquivo de backup</b> (da pasta escolhida ou do que você salvou/compartilhou).</p>
-      <p class="dim">Sem um arquivo de backup, os registros deste aparelho serão perdidos.</p>
+      <p>Por segurança, o PIN não pode ser recuperado. Para usar o app de novo, os dados <b>deste aparelho</b> serão apagados, inclusive as cópias internas. Depois você restaura o seu último <b>arquivo de backup</b> ou entra de novo na sincronização.</p>
+      <p class="dim">Sem um backup nem sincronização, os registros deste aparelho serão perdidos.</p>
       <label><span>Digite <b>APAGAR</b> para confirmar</span><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
       <div class="trava-esqueci-botoes"><button type="button" class="btn" data-cancelar>Cancelar</button><button type="button" class="btn perigo" data-apagar-tudo disabled>Apagar e restaurar</button></div></div>`;
     el.appendChild(caixa);
@@ -262,16 +262,15 @@
   const TEMPOS = [[0, "Ao sair do app"], [1, "Depois de 1 min"], [5, "Depois de 5 min"], [15, "Depois de 15 min"]];
   function cartaoAjustes() {
     const s = ler(), on = !!s.hash;
-    return UI.card({ titulo: "Segurança", sub: "bloqueio do app neste aparelho", id: "sec-seguranca", corpo: `<div class="pad">
-      ${on ? `<div class="seg-status ok"><span>🔒</span><div><b>Bloqueio com PIN ligado</b><small>O app pede o PIN ao abrir${s.apos === 0 ? " e sempre que você sair dele" : ` e quando você volta depois de ${s.apos} min fora`}.</small></div></div>
+    return UI.card({ titulo: "Segurança", sub: "bloqueio do app neste aparelho", id: "sec-seguranca", corpo: `
+      ${on ? `<div class="seg-status ok"><span>${UI.svg("cadeado")}</span><div><b>Bloqueio com PIN ligado</b><small>O app pede o PIN ao abrir${s.apos === 0 ? " e sempre que você sair dele" : ` e quando você volta depois de ${s.apos} min fora`}.</small></div></div>
         <span class="ap-rot">Pedir o PIN de novo</span>
         <div class="seg-opcoes">${TEMPOS.map((t) => `<button class="${s.apos === t[0] ? "ativo" : ""}" data-acao="trava-tempo" data-k="${t[0]}">${t[1]}</button>`).join("")}</div>
-        <div id="travaBio"></div>
-        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="trava-agora">🔒 Bloquear agora</button><button class="btn pequeno" data-acao="trava-trocar">Trocar PIN</button><button class="btn pequeno perigo" data-acao="trava-desligar">Desligar bloqueio</button></div>`
-      : `<div class="seg-status"><span>🔓</span><div><b>Sem bloqueio</b><small>Quem pegar este aparelho desbloqueado consegue abrir o app e ver seus registros.</small></div></div>
+        <div id="travaBio" data-fixo></div>
+        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="trava-agora">Bloquear agora</button><button class="btn pequeno" data-acao="trava-trocar">Trocar PIN</button><button class="btn pequeno perigo" data-acao="trava-desligar">Desligar bloqueio</button></div>`
+      : `<div class="seg-status"><span>${UI.svg("cadeado")}</span><div><b>Sem bloqueio</b><small>Quem pegar este aparelho desbloqueado consegue abrir o app e ver seus registros.</small></div></div>
         <button class="btn primario" data-acao="trava-ligar">Criar um PIN de 6 dígitos</button>`}
-      <p class="ajuda">O PIN fica só neste aparelho (não vai no backup). Se esquecer, os dados deste aparelho são apagados e você restaura o último backup — por isso mantenha o backup em dia. Para proteger tudo, use também a senha ou biometria do próprio celular.</p>
-    </div>` });
+      <p class="ajuda">O PIN fica só neste aparelho e não vai no backup. Se você esquecer, os dados deste aparelho são apagados e voltam pelo backup ou pela sincronização. Por isso, mantenha um dos dois em dia.</p>` });
   }
   function desenharBio() {
     const alvo = document.getElementById("travaBio");
@@ -304,7 +303,7 @@
   function novoPin(depois) {
     let primeiro = "";
     return [
-      { titulo: "Crie um PIN", sub: "6 números que você vai lembrar — evite datas de nascimento e 123456.", conferir: (p) => {
+      { titulo: "Crie um PIN", sub: "6 números que você vai lembrar. Evite datas de nascimento e 123456.", conferir: (p) => {
         if (/^(\d)\1+$/.test(p) || "0123456789".indexOf(p) !== -1 || "9876543210".indexOf(p) !== -1) return "Fácil demais de adivinhar. Escolha outro.";
         primeiro = p; return true; } },
       { titulo: "Repita o PIN", sub: "Para ter certeza de que digitou certo.", conferir: (p) => p !== primeiro ? "Os PINs não são iguais. Comece de novo." : definirPin(p).then(() => { if (depois) depois(); return true; }) }
@@ -314,7 +313,7 @@
     return { titulo: "Digite o PIN atual", sub: sub || "", conferir: (p) => conferir(p).then((ok) => ok || "PIN incorreto.") };
   }
   function avisoBackup() {
-    return App().dados().config.ultimoBackup ? "" : " Dica: faça um backup agora — é ele que salva seus dados se você esquecer o PIN.";
+    return App().dados().config.ultimoBackup ? "" : " Faça um backup agora: é ele que salva seus dados se você esquecer o PIN.";
   }
 
   App().registrarAcoes({

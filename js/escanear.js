@@ -124,8 +124,8 @@
   }
   // botão "Ler código de barras" + linha de situação, para pôr no topo de um formulário
   function botaoForm(codigoAtual) {
-    return `<div class="esc-form"><button type="button" class="btn pequeno" data-acao="esc-form">${UI.svg("codigo") || "▥"} ${codigoAtual ? "Ler outro código" : "Ler código de barras"}</button>
-      <span class="dim esc-cod">${codigoAtual ? "código " + esc(codigoAtual) : "preenche sozinho com a base Open Food Facts"}</span></div>
+    return `<div class="esc-form"><button type="button" class="btn pequeno" data-acao="esc-form">${UI.svg("codigo")}${codigoAtual ? "Ler outro código" : "Ler código de barras"}</button>
+      <span class="dim esc-cod">${codigoAtual ? "código " + esc(codigoAtual) : "preenche os campos sozinho"}</span></div>
       <p class="esc-status" hidden></p>`;
   }
   // chamado pelo formulário de alimento e de produto
@@ -135,13 +135,13 @@
       const cod = raiz.querySelector(".esc-cod"); if (cod) cod.textContent = "código " + codigo;
       const d = App().dados(), ja = locais(d, codigo);
       if (tipo === "alimento" && ja.alimento) status(raiz, `Esse código já é do alimento <b>${esc(ja.alimento.nome)}</b>.`, "aviso");
-      status(raiz, "⏳ Procurando na base de produtos…");
+      status(raiz, "Procurando na base de produtos…");
       consultar(codigo).then((info) => {
         if (!raiz.isConnected) return;
         if (tipo === "produto") aoProduto(codigo, info); else preencherAlimento(raiz, codigo, info);
-        if (!info) { status(raiz, "Não achei esse código na base. Preencha pelo rótulo — o código fica guardado para a próxima vez.", "aviso"); return; }
+        if (!info) { status(raiz, "Não achei esse código na base. Preencha pelo rótulo. O código fica guardado para a próxima vez.", "aviso"); return; }
         const temNutri = info.kcal != null || info.proteina != null;
-        status(raiz, `✓ <b>${esc(info.nome || "Produto")}</b>${info.marca ? " · " + esc(info.marca) : ""}. ${tipo === "alimento" ? (temNutri ? "Valores por 100 " + info.base + " — confira com o rótulo." : "A base não tem os valores nutricionais: copie do rótulo.") : "Confira e salve."}`, "ok");
+        status(raiz, `<b>${esc([info.nome || "Produto", info.marca].filter(Boolean).join(", "))}</b>. ${tipo === "alimento" ? (temNutri ? "Valores por 100 " + info.base + ". Confira com o rótulo." : "A base não tem os valores nutricionais: copie do rótulo.") : "Confira e salve."}`, "ok");
       }).catch((e) => {
         if (tipo === "produto") aoProduto(codigo, null); else preencherAlimento(raiz, codigo, null);
         status(raiz, esc(e.message) + " O código ficou guardado.", "aviso");
@@ -154,7 +154,7 @@
   // ---------------------------------------------------------------------
   let aoLer = null; // o modo mercado intercepta a leitura
   function escanear() {
-    CAM().lerCodigo({ titulo: "Escanear produto" }).then((codigo) => {
+    CAM().lerCodigo({ titulo: "Ler código de barras" }).then((codigo) => {
       if (!codigo) return;
       if (aoLer && aoLer(codigo)) return;
       resultado(codigo);
@@ -164,7 +164,7 @@
     const d = App().dados(), ja = locais(d, codigo);
     if (ja.produto) { App().acionar("produto-ver", { id: ja.produto.id }); return; }
     if (ja.alimento) { App().acionar("editar-alimento", { id: ja.alimento.id }); UI.toast(`É o seu “${ja.alimento.nome}”.`); return; }
-    const m = UI.abrirModal(`<div class="esc-res"><h3>Produto escaneado</h3><p class="esc-status">⏳ Procurando o código ${esc(codigo)}…</p><div class="esc-corpo"></div></div>`, { semFoco: true });
+    const m = UI.abrirModal(`<div class="esc-res"><h3>Produto</h3><p class="esc-status">Procurando o código ${esc(codigo)}…</p><div class="esc-corpo"></div></div>`, { semFoco: true });
     const raiz = m.querySelector(".esc-res");
     consultar(codigo).then((info) => mostrar(raiz, codigo, info)).catch((e) => { status(raiz, esc(e.message), "aviso"); mostrar(raiz, codigo, null); });
   }
@@ -172,14 +172,14 @@
     if (!raiz.isConnected) return;
     const temNutri = info && (info.kcal != null || info.proteina != null);
     if (info) status(raiz, ""); else if (!raiz.querySelector(".esc-status.aviso")) status(raiz, `O código <b>${esc(codigo)}</b> não está na base de produtos. Dá para cadastrar pelo rótulo.`, "aviso");
-    raiz.querySelector(".esc-corpo").innerHTML = `${info ? `<div class="esc-cartao">${info.imagem ? `<img src="${esc(info.imagem)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="esc-semimg">🏷️</span>`}
-        <div><b>${esc(info.nome || "Sem nome")}</b><small>${[info.marca, info.qtd ? N.qtdLegivel(info.qtd, info.unidade) : ""].filter(Boolean).map(esc).join(" · ")}</small>
-        ${temNutri ? `<span class="esc-nutri"><b>${info.kcal != null ? UI.numAuto(info.kcal, 0) + " kcal" : "— kcal"}</b> <span class="dim">por 100 ${info.base}</span></span><span class="esc-macros">${[["Proteína", info.proteina], ["Carb.", info.carbo], ["Gord.", info.gordura]].filter((x) => x[1] != null).map((x) => x[0] + " " + UI.numAuto(x[1], 1) + " g").join(" · ")}</span>` : `<span class="esc-nutri dim">sem valores nutricionais na base</span>`}</div></div>
-        <p class="ajuda">Dados do Open Food Facts, preenchidos por voluntários — confira com o rótulo.</p>` : ""}
+    raiz.querySelector(".esc-corpo").innerHTML = `${info ? `<div class="esc-cartao">${info.imagem ? `<img src="${esc(info.imagem)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="esc-semimg">${UI.svg("etiqueta")}</span>`}
+        <div><b>${esc(info.nome || "Sem nome")}</b><small>${[info.marca, info.qtd ? N.qtdLegivel(info.qtd, info.unidade) : ""].filter(Boolean).map(esc).join(", ")}</small>
+        ${temNutri ? `<span class="esc-nutri"><b>${info.kcal != null ? UI.numAuto(info.kcal, 0) + " kcal" : "sem calorias"}</b> <span class="dim">por 100 ${info.base}</span></span><span class="esc-macros">${[["Proteína", info.proteina], ["carboidratos", info.carbo], ["gorduras", info.gordura]].filter((x) => x[1] != null).map((x) => x[0] + " " + UI.numAuto(x[1], 1) + " g").join(", ")}</span>` : `<span class="esc-nutri dim">sem valores nutricionais na base</span>`}</div></div>
+        <p class="ajuda">Dados do Open Food Facts, preenchidos por voluntários. Confira com o rótulo.</p>` : ""}
       <div class="esc-acoes">
-        <button class="btn primario" data-acao="esc-cadastrar" data-tipo="alimento">🥦 Cadastrar como alimento<small>para registrar nas refeições</small></button>
-        <button class="btn" data-acao="esc-cadastrar" data-tipo="produto">🏷️ Guardar como produto<small>marca, rótulo e preço</small></button>
-        <button class="btn" data-acao="esc-cadastrar" data-tipo="lista">🛒 Pôr na lista de compras</button>
+        <button class="btn primario" data-acao="esc-cadastrar" data-tipo="alimento">Cadastrar como alimento<small>para registrar nas refeições</small></button>
+        <button class="btn" data-acao="esc-cadastrar" data-tipo="produto">Guardar como produto<small>marca, rótulo e preço</small></button>
+        <button class="btn" data-acao="esc-cadastrar" data-tipo="lista">Pôr na lista de compras</button>
       </div>`;
     raiz.dataset.codigo = codigo;
     ultimo = { codigo, info };

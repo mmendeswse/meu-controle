@@ -28,37 +28,37 @@
     d.pesagens.forEach((p) => { const dist = Math.abs(N.diasEntre(p.data, data)); if (dist <= 7 && (!melhor || dist < melhor.dist)) melhor = { dist, peso: p.peso }; });
     return melhor ? melhor.peso : null;
   }
-  const quadro = (f, classe) => `<span class="ft-quadro ${classe || ""}" data-sem-foto><img data-img="${chave(f)}" alt="Foto de ${UI.dataBR(f.data)}, ${rotPose(f.pose).toLowerCase()}" loading="lazy"><span class="ft-falta">📷<small>foto em outro aparelho</small></span></span>`;
+  const quadro = (f, classe) => `<span class="ft-quadro ${classe || ""}" data-sem-foto><img data-img="${chave(f)}" alt="Foto de ${UI.dataBR(f.data)}, ${rotPose(f.pose).toLowerCase()}" loading="lazy"><span class="ft-falta">${UI.svg("foto")}<small>foto em outro aparelho</small></span></span>`;
 
   function comparar(d, lista) {
     if (lista.length < 2) return "";
     const acha = (id) => lista.find((f) => f.id === id);
     const a = acha(st.antes) || lista[0], b = acha(st.depois) || lista[lista.length - 1];
     const pa = pesoPerto(d, a.data), pb = pesoPerto(d, b.data), dias = N.diasEntre(a.data, b.data);
-    const op = (f) => ({ v: f.id, r: UI.dataBR(f.data) + " · " + rotPose(f.pose) });
+    const op = (f) => ({ v: f.id, r: UI.dataBR(f.data) + ", " + rotPose(f.pose).toLowerCase() });
     const lado = (f, rot, qual, peso) => `<div class="ft-lado"><button class="ft-abrir" data-acao="foto-ver" data-id="${f.id}" aria-label="Ampliar a foto">${quadro(f, "grande")}</button>
       <select class="sel" data-mudar="foto-comparar" data-qual="${qual}" aria-label="${rot}">${UI.opcoes(lista.map(op), f.id)}</select>
-      <span class="ft-leg"><b>${rot}</b>${peso != null ? " · " + UI.kg(peso) : ""}</span></div>`;
+      <span class="ft-leg"><b>${rot}</b>${peso != null ? " " + UI.kg(peso) : ""}</span></div>`;
     const tempo = dias >= 60 ? Math.round(dias / 30) + " meses" : dias + " " + UI.plural(dias, "dia", "dias");
-    return UI.card({ titulo: "Antes e depois", sub: dias > 0 ? `${tempo} entre as duas fotos${pa != null && pb != null ? " · " + UI.sinal(pb - pa, 1, "kg") : ""}` : "escolha duas fotos para comparar", classe: "card-fotos-comp",
+    return UI.card({ titulo: "Antes e depois", sub: dias > 0 ? `${tempo} entre as duas fotos${pa != null && pb != null ? ", " + UI.sinal(pb - pa, 1, "kg") : ""}` : "escolha duas fotos para comparar", classe: "card-fotos-comp",
       corpo: `<div class="ft-comparar" data-sem-deslize>${lado(a, "Antes", "antes", pa)}${lado(b, "Depois", "depois", pb)}</div>` });
   }
   function galeria(d, lista) {
     if (!lista.length) return "";
     const porMes = {};
     lista.slice().reverse().forEach((f) => { (porMes[f.data.slice(0, 7)] || (porMes[f.data.slice(0, 7)] = [])).push(f); });
-    return UI.card({ titulo: "Linha do tempo", sub: `${lista.length} ${UI.plural(lista.length, "foto", "fotos")} · toque para ampliar`,
-      corpo: Object.keys(porMes).map((m) => `<div class="sechead ft-mes">${esc(UI.mesRotulo(m + "-01"))}</div><div class="ft-grade">${porMes[m].map((f) => `<button class="ft-item" data-acao="foto-ver" data-id="${f.id}">${quadro(f)}<span class="ft-info"><b>${UI.dataCurta(f.data)}</b><small>${rotPose(f.pose)}</small></span></button>`).join("")}</div>`).join("") });
+    return UI.card({ titulo: "Linha do tempo", sub: `${lista.length} ${UI.plural(lista.length, "foto", "fotos")}, toque para ampliar`,
+      corpo: Object.keys(porMes).map((m) => `<div class="ft-mes">${esc(UI.mesRotulo(m + "-01"))}</div><div class="ft-grade">${porMes[m].map((f) => `<button class="ft-item" data-acao="foto-ver" data-id="${f.id}">${quadro(f)}<span class="ft-info"><b>${UI.dataCurta(f.data)}</b><small>${rotPose(f.pose)}</small></span></button>`).join("")}</div>`).join("") });
   }
   function aba(d) {
     const todas = ordenadas(d), lista = st.pose ? todas.filter((f) => f.pose === st.pose) : todas;
     const poses = POSES.filter((p) => todas.some((f) => f.pose === p.k));
     const filtros = poses.length > 1 ? `<div class="chips-filtro ft-filtros"><button class="${!st.pose ? "ativo" : ""}" data-acao="foto-pose" data-k="">Todas</button>${poses.map((p) => `<button class="${st.pose === p.k ? "ativo" : ""}" data-acao="foto-pose" data-k="${p.k}">${p.r}</button>`).join("")}</div>` : "";
-    if (!todas.length) return UI.card({ titulo: "Fotos de evolução", corpo: UI.vazio({ icone: "📸", titulo: "Nenhuma foto ainda.", texto: "A balança não mostra tudo. Tire uma foto por semana ou por mês — sempre no mesmo lugar, com a mesma luz e a mesma pose — e compare o antes e o depois.", acao: "nova-foto", rotulo: "Adicionar a primeira foto" }) }) + aviso(false);
-    return filtros + `<div class="grid"><div class="c12">${comparar(d, lista)}</div></div><div class="grid"><div class="c12">${galeria(d, lista) || UI.card({ titulo: "Linha do tempo", corpo: `<div class="vazio"><p>Nenhuma foto com essa pose.</p></div>` })}</div></div>` + aviso(true);
+    if (!todas.length) return UI.card({ titulo: "Fotos de evolução", corpo: UI.vazio({ titulo: "Nenhuma foto ainda", texto: "A balança não mostra tudo. Tire uma foto por mês, no mesmo lugar, com a mesma luz e a mesma pose, e compare.", acao: "nova-foto", rotulo: "Adicionar a primeira foto" }) }) + aviso(false);
+    return filtros + `<div class="grid"><div class="c12">${comparar(d, lista)}</div></div><div class="grid"><div class="c12">${galeria(d, lista) || UI.card({ titulo: "Linha do tempo", corpo: `<p class="ajuda">Nenhuma foto com essa pose.</p>` })}</div></div>` + aviso(true);
   }
   function aviso(temFotos) {
-    return `<div class="ft-aviso"><span>🔒</span><p><b>As fotos ficam só neste aparelho.</b> Elas não entram na sincronização nem no arquivo de backup.${temFotos ? " Para guardar uma cópia ou levar para outro aparelho, exporte." : ""}</p>
+    return `<div class="ft-aviso">${UI.svg("cadeado")}<p><b>As fotos ficam só neste aparelho.</b> Elas não entram na sincronização nem no arquivo de backup.${temFotos ? " Para guardar uma cópia ou levar para outro aparelho, exporte." : ""}</p>
       <span class="botoes-linha">${temFotos ? `<button class="btn pequeno" data-acao="fotos-exportar">${UI.svg("download")}Exportar fotos</button>` : ""}<button class="btn pequeno" data-acao="fotos-importar">${UI.svg("upload")}Importar fotos</button></span></div>`;
   }
 
@@ -69,15 +69,15 @@
     const d = App().dados(), f = id ? d.fotos.find((x) => x.id === id) : null;
     let blob = null, pose = f ? f.pose : (st.pose || "frente");
     const m = UI.abrirModal(`<div id="fotoRaiz"><h3>${f ? "Editar foto" : "Nova foto"}</h3>
-      <div class="ft-previa" id="ftPrevia">${f ? quadro(f, "grande") : `<span class="ft-vazia">📸<small>Escolha ou tire uma foto</small></span>`}</div>
-      ${f ? "" : `<div class="botoes-linha ft-origem"><button type="button" class="btn primario" id="ftCamera">📸 Tirar foto</button><label class="btn">Escolher da galeria<input type="file" accept="image/*" hidden></label><input type="file" accept="image/*" capture="environment" hidden id="ftCaptura"></div>
+      <div class="ft-previa" id="ftPrevia">${f ? quadro(f, "grande") : `<span class="ft-vazia">${UI.svg("foto")}<small>Escolha ou tire uma foto</small></span>`}</div>
+      ${f ? "" : `<div class="botoes-linha ft-origem"><button type="button" class="btn primario" id="ftCamera">${UI.svg("camera")}Tirar foto</button><label class="btn">Escolher da galeria<input type="file" accept="image/*" hidden></label><input type="file" accept="image/*" capture="environment" hidden id="ftCaptura"></div>
       <p class="ajuda ft-guia-dica" id="ftGuiaDica" hidden>A câmera mostra a sua última foto de <b></b> transparente por cima, para você se alinhar.</p>`}
       <div class="par">
         <div class="campo"><label for="ft_data">Data</label><input id="ft_data" type="date" max="${N.hoje(0)}" value="${esc(f ? f.data : N.hoje(0))}"></div>
         <div class="campo"><label>Pose</label><div id="ftPose"></div></div>
       </div>
-      <div class="campo"><label for="ft_obs">Observação</label><input id="ft_obs" value="${esc(f ? f.obs || "" : "")}" placeholder="opcional — ex.: fim do 1º mês de treino" maxlength="120"></div>
-      <p class="ajuda">Dica: mesmo lugar, mesma luz e mesma distância deixam a comparação muito mais clara.</p>
+      <div class="campo"><label for="ft_obs">Observação</label><input id="ft_obs" value="${esc(f ? f.obs || "" : "")}" placeholder="ex.: fim do 1º mês de treino" maxlength="120"></div>
+      <p class="ajuda">Mesmo lugar, mesma luz e mesma distância deixam a comparação mais clara.</p>
       ${UI.botoesModal(!!f)}</div>`, { semFoco: true });
     const raiz = m.querySelector("#fotoRaiz");
     // a última foto com a mesma pose vira a "foto guia" da câmera
@@ -88,9 +88,9 @@
       if (dica) { const g = guiaDaPose(); dica.hidden = !g || !global.Camera || !global.Camera.suportada(); if (g) dica.querySelector("b").textContent = rotPose(pose).toLowerCase() + " (" + UI.dataCurta(g.data) + ")"; }
     };
     const usar = (arq) => {
-      raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⏳<small>Preparando a foto…</small></span>`;
+      raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia"><small>Preparando a foto…</small></span>`;
       IM.reduzir(arq).then((b) => { blob = b; raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-quadro grande"><img class="carregada" src="${URL.createObjectURL(b)}" alt="Prévia"></span>`; })
-        .catch((err) => { raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">⚠️<small>${esc(err.message)}</small></span>`; });
+        .catch((err) => { raiz.querySelector("#ftPrevia").innerHTML = `<span class="ft-vazia">${UI.svg("alerta")}<small>${esc(err.message)}</small></span>`; });
     };
     const btnCam = raiz.querySelector("#ftCamera");
     if (btnCam) btnCam.onclick = () => {
@@ -132,9 +132,9 @@
     const peso = pesoPerto(d, f.data);
     const m = UI.abrirModal(`<div class="ft-ver" data-sem-deslize>
       <div class="ft-ver-img">${quadro(f, "inteira")}</div>
-      <div class="ft-ver-nav"><button class="btn pequeno" data-acao="foto-ver" data-id="${i > 0 ? lista[i - 1].id : ""}"${i > 0 ? "" : " disabled"} aria-label="Foto anterior">‹</button>
-        <div><b>${esc(UI.dataLonga(f.data))} de ${f.data.slice(0, 4)}</b><small>${rotPose(f.pose)}${peso != null ? " · " + UI.kg(peso) : ""}${f.obs ? " · " + esc(f.obs) : ""}</small></div>
-        <button class="btn pequeno" data-acao="foto-ver" data-id="${i < lista.length - 1 ? lista[i + 1].id : ""}"${i < lista.length - 1 ? "" : " disabled"} aria-label="Próxima foto">›</button></div>
+      <div class="ft-ver-nav"><button class="btn-ic" data-acao="foto-ver" data-id="${i > 0 ? lista[i - 1].id : ""}"${i > 0 ? "" : " disabled"} aria-label="Foto anterior">${UI.svg("voltar")}</button>
+        <div><b>${esc(UI.dataLonga(f.data))} de ${f.data.slice(0, 4)}</b><small>${[rotPose(f.pose), peso != null ? UI.kg(peso) : "", f.obs ? esc(f.obs) : ""].filter(Boolean).join(", ")}</small></div>
+        <button class="btn-ic" data-acao="foto-ver" data-id="${i < lista.length - 1 ? lista[i + 1].id : ""}"${i < lista.length - 1 ? "" : " disabled"} aria-label="Próxima foto">${UI.svg("avancar")}</button></div>
       <div class="modal-acoes"><button class="btn" data-acao="foto-editar" data-id="${f.id}">${UI.svg("editar")}Editar</button><button class="btn" data-acao="foto-baixar" data-id="${f.id}">${UI.svg("download")}Baixar</button><button class="btn perigo" data-acao="foto-excluir" data-id="${f.id}">Excluir</button></div></div>`, { largo: true, semFoco: true });
     m.classList.add("modal-foto");
   }

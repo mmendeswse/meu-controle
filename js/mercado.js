@@ -8,7 +8,7 @@
  *    para a esquerda marca "já tenho";
  *  - tocar no nome abre: quanto pagou, quantidade, "não achei";
  *  - total do carrinho somando na hora e o que ainda falta;
- *  - "Escanear": lê o código do produto e põe o item certo no carrinho;
+ *  - "Código": lê o código do produto e põe o item certo no carrinho;
  *  - a marca preferida (aba Produtos) aparece no item, com o rótulo.
  * -----------------------------------------------------------------------
  */
@@ -21,7 +21,7 @@
   const DS = () => global.Deslizar;
   // ordem de um mercado comum: entrada (hortifrúti) → corredores → refrigerados
   const CORREDOR = ["Frutas", "Verduras", "Legumes", "Carboidratos", "Outros", "Suplementos", "Bebidas", "Proteínas", "Laticínios"];
-  const st = { mercado: null, naoAchei: {}, carrinhoAberto: false, trava: null };
+  const st = { mercado: null, naoAchei: {}, trava: null };
   const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
   function doMes(d) { return C.doMes(d, C.mesAtual()); }
@@ -33,12 +33,10 @@
   const estimado = (c) => (N.temValor(c.precoEstimado) ? Number(c.precoEstimado) : 0);
 
   function linha(d, c) {
-    const a = c.alimentoId ? AL.alimento(d, c.alimentoId) : null;
-    const marca = global.Produtos ? global.Produtos.etiqueta(d, c) : "";
-    return `<div class="mc-item${st.naoAchei[c.id] ? " nao-achei" : ""}"${DS().attrs({ dir: { acao: "mercado-pegar", dados: { id: c.id }, rot: "🛒 No carrinho", cor: "var(--up)" }, esq: { acao: "mercado-tenho", dados: { id: c.id }, rot: "Já tenho 🏠", cor: "var(--cy, #40C8E0)" } })}>
+    const marca = global.Produtos ? global.Produtos.etiqueta(d, c) : "", obs = [N.qtdLegivel(c.quantidade, c.unidade), c.obs ? esc(c.obs) : ""].filter(Boolean).join(", ");
+    return `<div class="mc-item${st.naoAchei[c.id] ? " nao-achei" : ""}" data-chave="${c.id}"${DS().attrs({ dir: { acao: "mercado-pegar", dados: { id: c.id }, rot: "No carrinho", cor: "var(--ok)" }, esq: { acao: "mercado-tenho", dados: { id: c.id }, rot: "Já tenho", cor: "var(--info)" } })}>
       <button class="mc-check" data-acao="mercado-pegar" data-id="${c.id}" aria-label="Pôr ${esc(c.nome)} no carrinho"></button>
-      <button class="mc-txt" data-acao="mercado-item" data-id="${c.id}"><b>${AL.emojiAlimento(a || { categoria: c.categoria })} ${esc(c.nome)}</b>
-        <small>${N.qtdLegivel(c.quantidade, c.unidade)}${c.prioridade === "Alta" ? " · <span class=\"acc-txt\">prioridade</span>" : ""}${c.obs ? " · " + esc(c.obs) : ""}</small>${marca ? `<span class="mc-marca">${marca}</span>` : ""}</button>
+      <button class="mc-txt" data-acao="mercado-item" data-id="${c.id}"><b>${esc(c.nome)}</b><small>${obs}${c.prioridade === "Alta" ? `${obs ? ", " : ""}<strong class="aviso-txt">importante</strong>` : ""}</small>${marca ? `<span class="mc-marca">${marca}</span>` : ""}</button>
       <span class="mc-preco">${estimado(c) ? UI.brl(estimado(c)) : ""}</span>
     </div>`;
   }
@@ -51,25 +49,26 @@
     const grupos = {};
     pendentes.forEach((c) => { (grupos[c.categoria || "Outros"] = grupos[c.categoria || "Outros"] || []).push(c); });
     const ordem = CORREDOR.concat(Object.keys(grupos).filter((k) => CORREDOR.indexOf(k) === -1)).filter((k) => grupos[k]);
+    const usou = noCarrinho.length > 0;
     return `<div class="mc">
       <header class="mc-topo">
         <button class="mc-sair" data-acao="mercado-sair" aria-label="Sair do modo mercado">${UI.svg("voltar")}</button>
-        <div class="mc-tit"><b>🛒 No mercado</b><small>${noCarrinho.length} de ${total} no carrinho</small></div>
-        <button class="mc-esc" data-acao="escanear" aria-label="Escanear um produto">${UI.svg("codigo")}<span>Escanear</span></button>
+        <div class="mc-tit"><b>No mercado</b><small>${total ? `${noCarrinho.length} de ${total} no carrinho` : "lista vazia"}</small></div>
+        <button class="mc-esc" data-acao="escanear" aria-label="Ler o código de um produto">${UI.svg("codigo")}<span>Código</span></button>
       </header>
-      <div class="mc-resumo"><span class="progresso"><i style="width:${pct}%;background:var(--up)"></i></span>
-        <div class="mc-valores"><span>No carrinho <b>${UI.brl(gasto)}</b></span><span class="dim">falta${previsto ? ` ~${UI.brl(previsto)}` : "m " + falta.length}</span></div></div>
+      <div class="mc-resumo">${UI.barra(pct, "var(--c-compras)")}
+        <div class="mc-valores"><span>No carrinho <b>${UI.brl(gasto)}</b></span><span>${!falta.length ? "" : previsto ? `faltam cerca de ${UI.brl(previsto)}` : `${UI.plural(falta.length, "falta", "faltam")} ${falta.length}`}</span></div></div>
       ${mercados.length > 1 ? `<div class="chips-filtro mc-mercados"><button class="${!st.mercado ? "ativo" : ""}" data-acao="mercado-onde" data-k="">Todos</button>${mercados.map((m) => `<button class="${st.mercado === m ? "ativo" : ""}" data-acao="mercado-onde" data-k="${esc(m)}">${esc(m)}</button>`).join("")}</div>` : ""}
-      <form class="mc-add" data-acao-form="mercado-add"><input id="mcNovo" placeholder="Esqueceu algo? Escreva e toque em +" autocomplete="off" enterkeyhint="done" aria-label="Adicionar item à lista"><button class="btn primario" aria-label="Adicionar">${UI.svg("mais")}</button></form>
-      ${!total ? `<div class="mc-vazio"><span>📝</span><b>A lista deste mês está vazia.</b><p>Adicione os itens aqui em cima ou na tela de Compras.</p></div>`
-        : !pendentes.length && !naoAchei.length ? `<div class="mc-vazio"><span>🎉</span><b>Tudo no carrinho!</b><p>${UI.brl(gasto)} em ${noCarrinho.length} ${UI.plural(noCarrinho.length, "item", "itens")}.</p><button class="btn primario" data-acao="mercado-sair">Terminar compras</button></div>`
-        : ordem.map((k) => `<section class="mc-grupo"><h3>${N.EMOJI_CATEGORIA[k] || "📦"} ${esc(k)} <small>${grupos[k].length}</small></h3>${grupos[k].map((c) => linha(d, c)).join("")}</section>`).join("")}
-      ${naoAchei.length ? `<section class="mc-grupo mc-naoachei"><h3>🔎 Não achei hoje <small>${naoAchei.length}</small></h3>${naoAchei.map((c) => linha(d, c)).join("")}</section>` : ""}
-      ${noCarrinho.length ? `<details class="mc-carrinho"${st.carrinhoAberto ? " open" : ""}><summary>✓ No carrinho (${noCarrinho.length}) · ${UI.brl(gasto)}</summary>
-        ${noCarrinho.map((c) => `<button class="mc-feito" data-acao="mercado-voltar" data-id="${c.id}" title="Tirar do carrinho"><span class="mc-ok">✓</span><span>${esc(c.nome)}</span><span class="dim">${UI.brl(C.valorPago(c))}</span></button>`).join("")}
+      <form class="mc-add" data-enviar="mercado-add"><input id="mcNovo" placeholder="Esqueceu algo? Escreva aqui" autocomplete="off" enterkeyhint="done" aria-label="Pôr um item na lista"><button class="btn" aria-label="Pôr na lista">${UI.svg("mais")}</button></form>
+      ${!total ? `<div class="mc-vazio"><b>A lista deste mês está vazia</b><p>Escreva os itens aqui em cima, ou monte a lista em Compras antes de sair de casa.</p></div>`
+        : !pendentes.length && !naoAchei.length ? `<div class="mc-vazio"><b>Tudo no carrinho</b><p>${UI.brl(gasto)} em ${noCarrinho.length} ${UI.plural(noCarrinho.length, "item", "itens")}.</p></div>`
+        : ordem.map((k) => `<section class="mc-grupo" data-chave="g-${esc(k)}"><h3>${esc(k)}</h3>${grupos[k].map((c) => linha(d, c)).join("")}</section>`).join("")}
+      ${naoAchei.length ? `<section class="mc-grupo mc-naoachei" data-chave="g-naoachei"><h3>Não achei hoje</h3>${naoAchei.map((c) => linha(d, c)).join("")}</section>` : ""}
+      ${usou ? `<details class="mc-carrinho" data-chave="carrinho"><summary>No carrinho (${noCarrinho.length})</summary>
+        ${noCarrinho.map((c) => `<button class="mc-feito" data-chave="f-${c.id}" data-acao="mercado-voltar" data-id="${c.id}" aria-label="Tirar ${esc(c.nome)} do carrinho"><span class="mc-ok">${UI.svg("check")}</span><span>${esc(c.nome)}</span><span class="dim">${UI.brl(C.valorPago(c))}</span></button>`).join("")}
         <p class="ajuda">Toque num item para tirar do carrinho.</p></details>` : ""}
-      ${pendentes.length && total ? `<p class="ajuda mc-dica">Toque no círculo (ou arraste para a direita) para pôr no carrinho. Arraste para a esquerda se já tiver em casa. Toque no nome para dizer quanto pagou.</p>` : ""}
-      <div class="mc-rodape"><button class="btn primario" data-acao="mercado-sair">${noCarrinho.length ? "Terminar compras" : "Sair do modo mercado"}</button></div>
+      ${pendentes.length && !usou ? `<p class="ajuda mc-dica">Toque no círculo quando pegar o item. Toque no nome para dizer quanto pagou. Arraste para a esquerda se já tiver em casa.</p>` : ""}
+      <div class="mc-rodape"><button class="btn${usou ? " primario" : ""}" data-acao="mercado-sair">${usou ? "Terminar compras" : "Sair do modo mercado"}</button></div>
     </div>`;
   }
 
@@ -80,16 +79,16 @@
   function detalhe(id) {
     const d = App().dados(), c = C.compra(d, id);
     if (!c) return;
-    const m = UI.abrirModal(`<div class="mc-det"><h3>${esc(c.nome)}</h3>
+    const m = UI.janela(`<div class="mc-det"><h3>${esc(c.nome)}</h3>
       <div class="par">
         <div class="campo"><label for="mc_qtd">Quantidade (${esc(c.unidade)})</label><input id="mc_qtd" type="number" inputmode="decimal" step="any" min="0" data-passo="1" value="${c.quantidade || ""}"></div>
         <div class="campo"><label for="mc_preco">Quanto pagou (R$)</label><input id="mc_preco" type="number" inputmode="decimal" step="0.01" min="0" value="${N.temValor(c.precoEstimado) ? c.precoEstimado : ""}" placeholder="total do item"></div>
       </div>
       <div class="mc-det-acoes">
-        <button class="btn primario" id="mcComprei">🛒 Pôr no carrinho</button>
-        <button class="btn" data-acao="mercado-tenho" data-id="${c.id}">🏠 Já tenho em casa</button>
-        <button class="btn" data-acao="mercado-naoachei" data-id="${c.id}">🔎 ${st.naoAchei[c.id] ? "Achei, voltar para a lista" : "Não achei hoje"}</button>
-        <button class="btn fantasma" data-acao="editar-compra" data-id="${c.id}">${UI.svg("editar")}Editar tudo</button>
+        <button class="btn primario" id="mcComprei">${UI.svg("carrinho")}Pôr no carrinho</button>
+        <button class="btn" data-acao="mercado-tenho" data-id="${c.id}">Já tenho em casa</button>
+        <button class="btn" data-acao="mercado-naoachei" data-id="${c.id}">${st.naoAchei[c.id] ? "Achei, voltar para a lista" : "Não achei hoje"}</button>
+        <button class="btn fantasma" data-acao="editar-compra" data-id="${c.id}">Editar tudo</button>
       </div></div>`, { semFoco: true });
     m.querySelector("#mcComprei").onclick = () => {
       const q = UI.numero("mc_qtd"), p = UI.numero("mc_preco");
@@ -122,7 +121,7 @@
       status(c.id, "Comprado");
       return true;
     }
-    if (alvo || loc.produto) { UI.toast(`“${(alvo || loc.produto).nome}” não está na lista de hoje — use “Esqueceu algo?” para incluir.`); return true; }
+    if (alvo || loc.produto) { UI.toast(`“${(alvo || loc.produto).nome}” não está na lista de hoje. Escreva o nome em “Esqueceu algo?” para incluir.`); return true; }
     return false; // código desconhecido: segue o fluxo normal (cadastrar / pôr na lista)
   }
 
@@ -132,10 +131,6 @@
     depois() {
       // tela sempre acesa enquanto estiver no mercado
       try { if (navigator.wakeLock && !st.trava) navigator.wakeLock.request("screen").then((w) => { st.trava = w; w.addEventListener("release", () => { st.trava = null; }); }).catch(() => {}); } catch (e) { /* sem suporte */ }
-      const f = document.querySelector(".mc-add");
-      if (f) f.addEventListener("submit", (e) => { e.preventDefault(); const i = f.querySelector("input"); const v = i.value; i.value = ""; adicionar(v); });
-      const car = document.querySelector(".mc-carrinho");
-      if (car) car.addEventListener("toggle", () => { st.carrinhoAberto = car.open; });
     }
   });
   App().aoRenderizar((d, rota) => {
@@ -158,9 +153,11 @@
     "mercado-sair": () => {
       const d = App().dados(), hj = N.hoje(0), feitos = doMes(d).filter((c) => c.status === "Comprado" && c.dataCompra === hj);
       App().ir("compras");
-      if (feitos.length) UI.toast(`Compras de hoje: ${feitos.length} ${UI.plural(feitos.length, "item", "itens")} · ${UI.brl(N.soma(feitos, C.valorPago))}. Já estão nos gastos.`);
+      if (feitos.length) UI.toast(`Compras de hoje: ${feitos.length} ${UI.plural(feitos.length, "item", "itens")}, ${UI.brl(N.soma(feitos, C.valorPago))}. Já entrou nos gastos.`);
     }
   });
+
+  App().registrarMudancas({ "mercado-add": (f) => { const i = f.querySelector("input"), v = i.value; i.value = ""; adicionar(v); } });
 
   global.Mercado = { CORREDOR, itens, adicionar, porCodigo };
 })(window);

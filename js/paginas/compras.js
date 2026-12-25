@@ -1,8 +1,8 @@
 /**
  * paginas/compras.js — o ciclo da comida em casa, em três abas:
- *   Lista   — a lista de compras do mês (marcar como comprado direto na lista)
- *   Em casa — estoque, mínimo, validade e alertas
- *   Gastos  — quanto gastou no mês, por categoria/mercado, e histórico de preços
+ *   Lista   — a lista de compras do mês: falta comprar, já tenho, comprado
+ *   Em casa — estoque, mínimo e validade
+ *   Gastos  — quanto gastou no mês, por categoria e mercado, e preços
  * A aba fica na rota (#/compras/estoque).
  */
 (function () {
@@ -10,283 +10,184 @@
 
   const N = window.Nucleo, UI = window.UI, AL = window.Alimentacao, C = window.Compras, G = window.Graficos, App = window.App;
   const esc = UI.esc;
-  const st = App.estado.compras = { status: "todos", cat: "", mercado: "", busca: "", mes: N.hoje(0).slice(0, 7) };
+  const st = App.estado.compras = { mercado: "", busca: "", mes: N.hoje(0).slice(0, 7), abertos: {} };
   const ABAS = [{ k: "lista", r: "Lista" }, { k: "estoque", r: "Em casa" }, { k: "gastos", r: "Gastos" }];
   const PASSO = { kg: 0.1, g: 100, L: 0.5, ml: 250, un: 1, dz: 1 };
-  const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
   const NOME_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   function nomeMes(mes) { return NOME_MES[Number(mes.slice(5, 7)) - 1]; }
-
-  // barra do mês: ano + JAN…DEZ + Novo (usada na Lista e nos Gastos)
-  function barraMes(d) {
-    const ano = Number(st.mes.slice(0, 4)), atual = C.mesAtual();
-    const anosDados = C.mesesComItens(d).map((m) => Number(m.slice(0, 4)));
-    const anos = [];
-    for (let a = Math.min(ano, Number(atual.slice(0, 4)) - 1, ...anosDados); a <= Math.max(ano, Number(atual.slice(0, 4)) + 1, ...anosDados); a++) anos.push(a);
-    const comItens = {};
-    d.compras.forEach((c) => { const m = C.mesDaCompra(c); if (c.status !== "Cancelado") comItens[m] = (comItens[m] || 0) + 1; });
-    return `<div class="barra-mes">
-      <select class="sel barra-ano" data-mudar="ano-compras" aria-label="Ano">${anos.map((a) => `<option value="${a}"${a === ano ? " selected" : ""}>${a}</option>`).join("")}</select>
-      <div class="barra-meses" role="tablist" aria-label="Mês">${MESES.map((r, i) => {
-        const m = ano + "-" + String(i + 1).padStart(2, "0");
-        return `<button role="tab" aria-selected="${m === st.mes}" class="${m === st.mes ? "ativo" : ""}${m === atual ? " atual" : ""}${comItens[m] ? " tem" : ""}" data-acao="mes-compras" data-k="${m}" title="${nomeMes(m)} de ${ano}${comItens[m] ? " · " + comItens[m] + " " + UI.plural(comItens[m], "item", "itens") : ""}">${r}</button>`;
-      }).join("")}</div>
-      <button class="btn primario barra-novo" data-acao="nova-compra" data-mes="${st.mes}">${UI.svg("mais")}<span class="btn-txt">Novo</span></button>
-    </div>`;
+  function navMes() {
+    const atual = C.mesAtual(), mesmoAno = st.mes.slice(0, 4) === atual.slice(0, 4);
+    return UI.navPeriodo("mes-compras", nomeMes(st.mes).replace(/^./, (c) => c.toUpperCase()) + (mesmoAno ? "" : " de " + st.mes.slice(0, 4)), { hoje: st.mes === atual ? "" : "Este mês" });
   }
 
   // ------------------------------------------------------------------
   // LISTA
   // ------------------------------------------------------------------
-  // status de cada item da lista do mês, na ordem em que aparecem
-  const STATUS = [
-    { k: "Pendente", r: "Falta comprar", curto: "Falta", cls: "falta", ic: "🛒" },
-    { k: "Tenho", r: "Já tenho", curto: "Tenho", cls: "tenho", ic: "🏠" },
-    { k: "Comprado", r: "Comprado", curto: "Comprei", cls: "comprado", ic: "✓" }
-  ];
-  const ORDEM_ST = { Pendente: 0, Tenho: 1, Comprado: 2, Cancelado: 3 };
-  function filtrar(d) {
-    const b = st.busca.trim().toLowerCase();
-    const prio = { Alta: 0, Normal: 1, Baixa: 2 };
-    return C.doMes(d, st.mes)
-      .filter((c) => (st.status === "todos" ? c.status !== "Cancelado" : c.status === st.status) && (!st.mercado || c.mercado === st.mercado) && (!b || c.nome.toLowerCase().indexOf(b) !== -1))
-      .sort((x, y) => (ORDEM_ST[x.status] - ORDEM_ST[y.status]) || ((prio[x.prioridade] || 1) - (prio[y.prioridade] || 1)) || x.nome.localeCompare(y.nome, "pt-BR"));
+  const PRIO = { Alta: 0, Normal: 1, Baixa: 2 };
+  function filtrar(lista) {
+    const b = window.Taco.norm(st.busca);
+    return lista.filter((c) => (!st.mercado || c.mercado === st.mercado) && (!b || window.Taco.norm(c.nome).indexOf(b) !== -1))
+      .sort((x, y) => (PRIO[x.prioridade] || 0) - (PRIO[y.prioridade] || 0) || x.nome.localeCompare(y.nome, "pt-BR"));
   }
-  const GR = "grid-template-columns:minmax(190px,1.6fr) 96px 262px minmax(90px,.8fr) 110px 64px";
   function linhaItem(d, c) {
-    const a = c.alimentoId ? AL.alimento(d, c.alimentoId) : null;
-    const tags = [];
-    if (c.prioridade === "Alta" && c.status === "Pendente") tags.push(`<span class="tag tag-alta">alta</span>`);
-    if (c.auto && c.status === "Pendente") tags.push(`<span class="tag tag-auto" title="${esc(c.motivo || "")}">auto</span>`);
-    const e = a ? C.estoqueDoAlimento(d, a.id) : null;
-    const sub = [esc(c.categoria || "Outros")];
-    if (c.auto && c.motivo) sub.push(esc(c.motivo)); // o motivo já diz quanto há em casa
-    else if (e) sub.push("em casa " + N.qtdLegivel(e.quantidade, e.unidade));
-    if (c.status === "Comprado" && c.dataCompra) sub.push("comprado " + UI.dataCurta(c.dataCompra));
-    const valor = c.status === "Comprado" ? `<b class="down">−${UI.brl(C.valorPago(c))}</b>`
-      : c.status === "Tenho" ? `<span class="dim">—</span>`
-      : N.temValor(c.precoEstimado) ? `<b>${UI.brl(c.precoEstimado)}</b><small>estimado</small>` : `<span class="dim">—</span>`;
-    const seg = c.status === "Cancelado" ? `<span class="selo-tag selo-ruim">CANCELADO</span> ${UI.botaoIcone("status-compra", "voltar", "Voltar para a lista", `data-id="${c.id}" data-status="Pendente"`)}`
-      : `<span class="seg-compra" role="group" aria-label="Situação de ${esc(c.nome)}">${STATUS.map((x) => `<button class="${x.cls}${c.status === x.k ? " ativo" : ""}" data-acao="status-compra" data-id="${c.id}" data-status="${x.k}" aria-pressed="${c.status === x.k}" title="${x.r}">${x.curto}</button>`).join("")}</span>`;
-    const DS = window.Deslizar, sw = !DS ? "" : c.status === "Pendente" ? DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Comprado" }, rot: "✓ Comprei", cor: "var(--up)" }, esq: { acao: "status-compra", dados: { id: c.id, status: "Tenho" }, rot: "Já tenho 🏠", cor: "var(--cy, #40C8E0)" } })
-      : c.status === "Comprado" || c.status === "Tenho" ? DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Pendente" }, rot: "↩ Falta comprar", cor: "var(--acc)" }, esq: { acao: "excluir-compra", dados: { id: c.id }, rot: "Excluir 🗑", cor: "var(--down)" } }) : "";
-    return `<div class="rw linha-compra st-${(STATUS.find((x) => x.k === c.status) || { cls: "cancelado" }).cls}" style="${GR}"${sw}>
-      <button class="lc-nome" data-acao="editar-compra" data-id="${c.id}"><span class="nm">${AL.emojiAlimento(a || { categoria: c.categoria })} ${esc(c.nome)} ${tags.join("")}${window.Produtos && c.status !== "Comprado" && c.status !== "Cancelado" ? window.Produtos.etiqueta(d, c) : ""}</span><span class="sub">${sub.join(" · ")}</span></button>
-      <div class="r lc-qtd">${N.qtdLegivel(c.quantidade, c.unidade)}</div>
-      <div class="lc-seg">${seg}</div>
-      <div class="dim celula-texto lc-mercado">${esc(c.mercado || "—")}</div>
-      <div class="r lc-valor">${valor}</div>
-      <div class="r lc-botoes"><span class="cel-botoes">${UI.botaoIcone("editar-compra", "editar", "Editar", `data-id="${c.id}"`)}${UI.botaoIcone("excluir-compra", "excluir", "Excluir", `data-id="${c.id}"`, "perigo-txt")}</span></div>
-    </div>`;
+    const a = c.alimentoId ? AL.alimento(d, c.alimentoId) : null, falta = c.status === "Pendente", comprado = c.status === "Comprado", e = a && falta ? C.estoqueDoAlimento(d, a.id) : null;
+    const sub = [N.qtdLegivel(c.quantidade, c.unidade)];
+    if (falta && N.temValor(c.precoEstimado)) sub.push(UI.brl(c.precoEstimado));
+    if (comprado) sub.push(UI.brl(C.valorPago(c)), c.dataCompra ? "em " + UI.dataCurta(c.dataCompra) : "");
+    if (falta && c.mercado && !st.mercado) sub.push(esc(c.mercado));
+    // por que entrou sozinho e quanto ainda há em casa; a conta completa fica ao abrir o item
+    const tem = e && Number(e.quantidade) > 0 ? "tem " + N.qtdLegivel(e.quantidade, e.unidade) + " em casa" : "", porque = tem || (falta && c.auto ? (c.origem === "planejamento" ? "para o cardápio" : "para repor") : "");
+    const DS = window.Deslizar, sw = !DS ? "" : falta ? DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Comprado" }, rot: "Comprei", cor: "var(--ok)" }, esq: { acao: "status-compra", dados: { id: c.id, status: "Tenho" }, rot: "Já tenho", cor: "var(--info)" } })
+      : DS.attrs({ dir: { acao: "status-compra", dados: { id: c.id, status: "Pendente" }, rot: "Falta comprar", cor: "var(--aviso)" }, esq: { acao: "excluir-compra", dados: { id: c.id }, rot: "Excluir", cor: "var(--ruim)" } });
+    return `<li class="compra${falta ? "" : " resolvida"}" data-chave="${c.id}"${sw}>
+      ${UI.check(comprado, `data-acao="status-compra" data-id="${c.id}" data-status="${comprado ? "Pendente" : "Comprado"}"`, comprado ? `${c.nome}: voltar para falta comprar` : `Comprei ${c.nome}`)}
+      <button class="compra-txt" data-acao="editar-compra" data-id="${c.id}"><b>${esc(c.nome)}${c.prioridade === "Alta" && falta ? ` <span class="tag tag-alta">prioridade</span>` : ""}</b><small>${sub.filter(Boolean).join(", ")}</small>${porque ? `<small class="compra-porque">${porque}</small>` : ""}</button>
+      ${window.Produtos && falta ? window.Produtos.etiqueta(d, c) : ""}
+      ${falta ? `<button class="btn pequeno" data-acao="status-compra" data-id="${c.id}" data-status="Tenho">Já tenho</button>` : `<button class="btn pequeno fantasma" data-acao="status-compra" data-id="${c.id}" data-status="Pendente">Falta</button>`}</li>`;
+  }
+  function dobra(chave, titulo, itens, d) {
+    if (!itens.length) return "";
+    const aberta = !!st.abertos[chave] || !!st.busca;
+    return `<section class="dobra-lista" data-chave="dobra-${chave}"><button class="dobra-cab" data-acao="compras-dobra" data-k="${chave}" aria-expanded="${aberta}"><b>${titulo}</b><span>${itens.length}</span>${UI.svg(aberta ? "subir" : "baixo")}</button>
+      ${aberta ? `<ul class="compras">${itens.map((c) => linhaItem(d, c)).join("")}</ul>` : ""}</section>`;
   }
   function lista(d) {
-    const todas = C.doMes(d, st.mes);
-    const itens = filtrar(d);
-    const ant = C.mesAnterior(st.mes), doAnt = C.doMes(d, ant).filter((c) => c.status !== "Cancelado").length;
-    const de = (k) => todas.filter((c) => c.status === k);
-    const falta = de("Pendente"), tenho = de("Tenho"), comprado = de("Comprado"), cancelados = de("Cancelado");
+    const todas = C.doMes(d, st.mes), de = (k) => todas.filter((c) => c.status === k), falta = de("Pendente"), tenho = de("Tenho"), comprado = de("Comprado"), cancelados = de("Cancelado");
+    const ant = C.mesAnterior(st.mes), doAnt = C.doMes(d, ant).filter((c) => c.status !== "Cancelado").length, total = falta.length + tenho.length + comprado.length;
     const previsto = N.soma(falta, C.valorEstimado), pago = N.soma(comprado, C.valorPago);
-    const pilula = (k, cls, rot, n, valor) => `<button class="pilula-st ${cls}${st.status === k ? " ativo" : ""}" data-acao="status-lista" data-k="${st.status === k ? "todos" : k}" title="${st.status === k ? "Mostrar todos" : "Mostrar só " + rot.toLowerCase()}">
-      <small>${rot}</small><b>${n}${valor != null ? ` · ${UI.brl(valor)}` : ""}</b></button>`;
-    const pilulas = `<div class="pilulas-st">${pilula("Pendente", "falta", "Falta comprar", falta.length, previsto)}${pilula("Tenho", "tenho", "Já tenho", tenho.length)}${pilula("Comprado", "comprado", "Comprado", comprado.length, pago)}${cancelados.length ? pilula("Cancelado", "cancelado", "Cancelados", cancelados.length) : ""}</div>`;
-    const mercados = N.MERCADOS.concat(d.compras.map((c) => c.mercado).filter((m) => m && N.MERCADOS.indexOf(m) === -1)).filter((v, i, a) => a.indexOf(v) === i);
-    const filtros = `<div class="filtros-linha">${pilulas}
-      <label class="busca">${UI.svg("buscar")}<input type="search" placeholder="Buscar" value="${esc(st.busca)}" data-digitar="busca-compra" aria-label="Buscar item"></label>
-      <select class="sel" data-mudar="mercado-compra" aria-label="Filtrar por mercado">${UI.opcoes(mercados, st.mercado, "Todos os mercados")}</select></div>`;
-    const copiar = doAnt ? `<button class="btn pequeno" data-acao="copiar-mes-compras" title="Repete os itens de ${nomeMes(ant)} como “falta comprar” (sem duplicar) — depois é só marcar o que já tem">${UI.svg("copiar")}Copiar ${nomeMes(ant)}</button>` : "";
-    let corpo;
-    if (!todas.length) corpo = UI.vazio({ icone: "🛒", titulo: `A lista de ${nomeMes(st.mes)} está vazia.`,
-      texto: doAnt ? `Repita a lista de ${nomeMes(ant)} (${doAnt} ${UI.plural(doAnt, "item", "itens")}) e marque o que já tem em casa — o resto é o que falta comprar.` : "Liste tudo o que precisa no mês e marque o que já tem em casa: o resto é o que falta comprar.",
-      acao: doAnt ? "copiar-mes-compras" : "nova-compra", rotulo: doAnt ? `Copiar lista de ${nomeMes(ant)}` : "Adicionar item", dados: doAnt ? "" : `data-mes="${st.mes}"` });
-    else if (!itens.length) corpo = `<div class="vazio"><p>${st.status === "Pendente" && !st.busca && !st.mercado ? "Nada faltando — lista do mês completa! 🎉" : "Nenhum item com esse filtro."}</p></div>`;
-    else {
-      const grupos = {};
-      itens.forEach((c) => { (grupos[c.categoria || "Outros"] = grupos[c.categoria || "Outros"] || []).push(c); });
-      corpo = `<div class="tabela-scroll tabela-compras"><div class="hd" style="${GR}"><i>Item</i><i class="r">Quantidade</i><i>Situação</i><i>Mercado</i><i class="r">Valor</i><i></i></div>` +
-        N.CATEGORIAS.concat(Object.keys(grupos).filter((k) => N.CATEGORIAS.indexOf(k) === -1)).filter((k) => grupos[k]).map((k) => {
-          const g = grupos[k], f = g.filter((c) => c.status === "Pendente").length;
-          return `<div class="grupo-cab"><span>${N.EMOJI_CATEGORIA[k] || "📦"} ${esc(k)}</span><span class="dim">${g.length} ${UI.plural(g.length, "item", "itens")}${f ? ` · <span class="acc-txt">${f} ${UI.plural(f, "falta", "faltam")}</span>` : " · ✓ completo"}</span></div>${g.map((c) => linhaItem(d, c)).join("")}`;
-        }).join("") + `</div>`;
-    }
-    const total = falta.length + tenho.length + comprado.length;
-    return UI.card({ titulo: `Lista de ${nomeMes(st.mes)}`, sub: total ? `${tenho.length + comprado.length} de ${total} garantidos · marque o que já tem e o que comprou` : "marque o que já tem e o que comprou",
-      acoes: copiar, corpo: (todas.length ? filtros : "") + corpo,
-      rodape: todas.length ? `<span>Falta comprar <b>${UI.brl(previsto)}</b></span><span>Já pago <b>${UI.brl(pago)}</b></span>` : "" });
+    const novo = `<form class="add-rapido" data-enviar="compra-rapida"><input id="compraNova" data-busca="compras" placeholder="Adicionar item, ex.: 2 kg de arroz" autocomplete="off" enterkeyhint="done" aria-label="Adicionar item à lista"><button class="btn primario" aria-label="Adicionar">${UI.svg("mais")}</button></form>`;
+    if (!todas.length) return `<section class="card">${novo}${UI.vazio({ titulo: `A lista de ${nomeMes(st.mes)} está vazia`,
+      texto: doAnt ? `Repita os ${doAnt} itens de ${nomeMes(ant)} e marque o que já tem em casa. O resto é o que falta comprar.` : "Escreva o que precisa no mês e marque o que já tem em casa. O resto é o que falta comprar.",
+      acao: doAnt ? "copiar-mes-compras" : "", rotulo: `Copiar a lista de ${nomeMes(ant)}` })}</section>`;
+    const mercados = todas.map((c) => c.mercado).filter((v, i, a) => v && a.indexOf(v) === i).sort();
+    const vis = filtrar(falta), grupos = {};
+    vis.forEach((c) => { (grupos[c.categoria || "Outros"] = grupos[c.categoria || "Outros"] || []).push(c); });
+    const cats = N.CATEGORIAS.concat(Object.keys(grupos).filter((k) => N.CATEGORIAS.indexOf(k) === -1)).filter((k) => grupos[k]);
+    const filtros = todas.length > 8 ? `<div class="compras-filtros"><label class="busca">${UI.svg("buscar")}<input type="search" placeholder="Buscar na lista" value="${esc(st.busca)}" data-digitar="busca-compra" aria-label="Buscar na lista"></label>${mercados.length > 1 ? `<select class="sel" data-mudar="mercado-compra" aria-label="Filtrar por mercado">${UI.opcoes(mercados, st.mercado, "Todo lugar")}</select>` : ""}</div>` : "";
+    return `<section class="card compras-card"><div class="placar"><div class="placar-num"><b>${falta.length || "Tudo"} <small>${falta.length ? UI.plural(falta.length, "item falta", "itens faltam") : "comprado"}</small></b>
+          <span>${falta.length && previsto ? `cerca de ${UI.brl(previsto)}` : ""}${falta.length && previsto && pago ? ", " : ""}${pago ? `${UI.brl(pago)} já ${UI.plural(Math.round(pago), "pago", "pagos")}` : ""}</span></div>
+        <div class="placar-lado">${UI.barra(((tenho.length + comprado.length) / total) * 100, "var(--ok)")}<p class="ajuda">${tenho.length + comprado.length} de ${total} resolvidos</p></div></div>
+      ${novo}${filtros}
+      ${!falta.length ? `<p class="ajuda">Nada faltando em ${nomeMes(st.mes)}.</p>` : !vis.length ? `<p class="ajuda">Nada do que falta combina com o filtro.</p>` : cats.map((k) => `<h3 class="grupo-tit" aria-level="2">${esc(k)}</h3><ul class="compras">${grupos[k].map((c) => linhaItem(d, c)).join("")}</ul>`).join("")}
+      ${dobra("tenho", "Já tenho em casa", filtrar(tenho), d)}${dobra("comprado", "Comprado", filtrar(comprado), d)}${dobra("cancelado", "Cancelados", filtrar(cancelados), d)}
+      <p class="ajuda">Toque no círculo quando comprar. Se já tiver em casa, use “Já tenho”.</p></section>`;
   }
   // pendentes de meses anteriores: aviso com "trazer para este mês"
   function atrasados(d) {
     if (st.mes !== C.mesAtual()) return "";
-    const lista = C.pendentesAtrasados(d, st.mes);
-    if (!lista.length) return "";
-    return `<div class="alerta-card aviso"><span class="ic">${UI.svg("aviso")}</span><div><b>${lista.length} ${UI.plural(lista.length, "item pendente", "itens pendentes")} de meses anteriores</b>
-      <p>${esc(lista.slice(0, 5).map((c) => c.nome).join(", "))}${lista.length > 5 ? "…" : ""}</p></div>
-      <button class="btn pequeno" data-acao="trazer-atrasados">Trazer para ${nomeMes(st.mes)}</button></div><div class="espaco"></div>`;
+    const l = C.pendentesAtrasados(d, st.mes);
+    return l.length ? UI.faixa({ chave: "atrasados", icone: "compras", titulo: `${l.length} ${UI.plural(l.length, "item ficou", "itens ficaram")} de meses anteriores`, texto: esc(N.alguns(l.map((c) => c.nome), 4)), acoes: `<button class="btn pequeno" data-acao="trazer-atrasados">Trazer</button>` }) : "";
   }
-
 
   // ------------------------------------------------------------------
   // GASTOS
   // ------------------------------------------------------------------
   function gastos(d) {
-    const mes = st.mes;
-    const ini = mes + "-01", fim = N.fimMes(ini);
-    const iniAnt = N.addMeses(ini, -1), fimAnt = N.fimMes(iniAnt);
-    const g = C.gastoNoPeriodo(d, ini, fim), gAnt = C.gastoNoPeriodo(d, iniAnt, fimAnt);
-    const media = C.mediaMensal(d);
-    const eco = C.economiaNoPeriodo(d, ini, fim);
-    const extrato = C.comprados(d, ini, fim);
-    const maior = extrato.slice().sort((a, b) => C.valorPago(b) - C.valorPago(a))[0];
-    const porCat = C.gastoPorCategoria(d, ini, fim);
-    const metaGasto = window.Metas.metaDoTipo(d, "gastos");
-    const varPct = N.variacaoPct(g, gAnt);
-    const gr = "grid-template-columns:64px 1.5fr 110px 90px 100px";
-    return `${barraMes(d)}
-      <div class="kpi-row">
-        ${UI.kpi({ rotulo: "Gasto no mês", valor: UI.brl(g), gauge: metaGasto ? (g / metaGasto.valorAlvo) * 100 : null, cor: metaGasto && g > metaGasto.valorAlvo ? "var(--down)" : "var(--cy)", delta: varPct != null ? UI.deltaPill(UI.sinal(varPct, 0, "%"), varPct <= 0) + ` <span class="dim">vs mês anterior</span>` : "", sub: metaGasto ? "limite: " + UI.brl(metaGasto.valorAlvo) : "" })}
-        ${UI.kpi({ rotulo: "Mês anterior", valor: UI.brl(gAnt), sub: UI.mesRotulo(iniAnt) })}
-        ${UI.kpi({ rotulo: "Média mensal", valor: media == null ? UI.SEM_DADOS : UI.brl(media), dica: "Média dos meses anteriores com compras registradas (não inclui o mês atual)." })}
-        ${UI.kpi({ rotulo: "Economia", valor: UI.brl(eco), sub: "estimado − pago" })}
-        ${UI.kpi({ rotulo: "Maior compra", valor: maior ? UI.brl(C.valorPago(maior)) : "—", sub: maior ? esc(maior.nome) + " · " + UI.dataCurta(maior.dataCompra) : "sem compras no mês" })}
-      </div>
-      <div class="grid">
-        <div class="c8">${UI.card({ titulo: "Gasto por mês", sub: "pago × estimado · últimos 6 meses", corpo: C.mesesComGasto(d).length ? `<div class="grafico" style="height:240px"><canvas id="graf-gastos-mes" aria-label="Gasto por mês"></canvas></div>` : UI.vazio({ icone: "📊", titulo: "Sem dados suficientes", texto: "Marque itens como comprados para ver os gastos." }) })}</div>
-        <div class="c4">${UI.card({ titulo: "Por categoria", sub: UI.mesRotulo(ini), corpo: porCat.length ? `<div class="donut-wrap"><div class="donut-centro"><canvas id="graf-gastos-cat" width="140" height="140" style="width:140px;height:140px" aria-label="Gastos por categoria"></canvas><div class="donut-rotulo"><b>${UI.brl(g).replace("R$", "").trim()}</b><span>TOTAL</span></div></div>
-          <div class="legenda">${porCat.slice(0, 5).map((i, k) => `<div class="legenda-linha"><span class="legenda-nome"><span class="legenda-ponto" style="background:${G.PALETA_CATEGORIAS[Math.min(k, 4)]}"></span>${esc(i.nome)}</span><span class="legenda-pct">${UI.pct((i.valor / g) * 100)}</span><span class="legenda-val">${UI.brl(i.valor)}</span></div>`).join("")}${porCat.length > 5 ? `<div class="dim" style="font-size:11px">+ ${porCat.length - 5} em "Outros"</div>` : ""}</div></div>` : `<div class="vazio"><p>Sem gastos no mês.</p></div>` })}</div>
-      </div>
-      <div class="grid">
-        <div class="c5">${UI.card({ titulo: "Por mercado", corpo: `<div class="pad">${UI.barList(C.gastoPorMercado(d, ini, fim), "var(--azul)")}</div>` })}</div>
-        <div class="c7">${UI.card({ titulo: "Extrato", sub: `${extrato.length} ${UI.plural(extrato.length, "compra", "compras")}`, corpo: extrato.length ? `<div class="tabela-scroll"><div class="hd" style="${gr}"><i>Data</i><i>Item</i><i>Mercado</i><i class="r">Qtd</i><i class="r">Pago</i></div>` +
-          extrato.map((c) => `<button class="rw clicavel" style="${gr}" data-acao="editar-compra" data-id="${c.id}"><div class="dim">${UI.dataCurta(c.dataCompra)}</div><div class="nm">${esc(c.nome)}</div><div class="dim">${esc(c.mercado || "—")}</div><div class="r dim">${N.qtdLegivel(c.quantidade, c.unidade)}</div><div class="r big">${UI.brl(C.valorPago(c))}</div></button>`).join("") + `</div>` : `<div class="vazio"><p>Nenhuma compra em ${UI.mesRotulo(ini)}.</p></div>`,
-          rodape: `<span>Total do mês</span><b>${UI.brl(g)}</b>` })}</div>
-      </div>${historico(d)}`;
-  }
-
-  // ------------------------------------------------------------------
-  // HISTÓRICO DE PREÇOS
-  // ------------------------------------------------------------------
-  function historico(d) {
-    const h = C.historicoPrecos(d);
-    const gr = "grid-template-columns:1.5fr 70px 110px 110px 110px 110px";
-    return `<div class="grid"><div class="c12">${UI.card({ titulo: "Histórico de preços", id: "sec-precos", sub: "por produto · preço unitário pago", corpo: h.length ? `<div class="tabela-scroll"><div class="hd" style="${gr}"><i>Produto</i><i class="r">Vezes</i><i class="r">Último</i><i class="r">Menor</i><i class="r">Maior</i><i class="r">Total gasto</i></div>` +
-      h.map((x) => `<div class="rw" style="${gr}"><div><div class="nm">${esc(x.nome)}</div><div class="sub">${esc(x.categoria || "")} · última compra ${UI.dataCurta(x.ultimaData)}</div></div><div class="r">${x.vezes}</div>
-        <div class="r big">${x.ultimoPreco == null ? "—" : UI.brl(x.ultimoPreco) + `<div class="sub">/${esc(x.unidade)}</div>`}</div><div class="r up">${x.menor == null ? "—" : UI.brl(x.menor)}</div><div class="r down">${x.maior == null ? "—" : UI.brl(x.maior)}</div><div class="r big">${UI.brl(x.total)}</div></div>`).join("") + `</div>`
-      : UI.vazio({ icone: "🏷️", titulo: "Sem compras registradas ainda.", texto: "Quando você marcar itens como comprados, o histórico de preços aparece aqui." }) })}</div></div>`;
+    const ini = st.mes + "-01", fim = N.fimMes(ini), iniAnt = N.addMeses(ini, -1), g = C.gastoNoPeriodo(d, ini, fim), gAnt = C.gastoNoPeriodo(d, iniAnt, N.fimMes(iniAnt)), media = C.mediaMensal(d), eco = C.economiaNoPeriodo(d, ini, fim);
+    const extrato = C.comprados(d, ini, fim), maior = extrato.slice().sort((a, b) => C.valorPago(b) - C.valorPago(a))[0], porCat = C.gastoPorCategoria(d, ini, fim), meta = window.Metas.metaDoTipo(d, "gastos"), v = N.variacaoPct(g, gAnt), lim = meta ? Number(meta.valorAlvo) : null;
+    const CORG = ["var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"], top = porCat.slice(0, 4).map((x, i) => ({ nome: x.nome, valor: x.valor, cor: CORG[i] }));
+    if (porCat.length === 5) top.push({ nome: porCat[4].nome, valor: porCat[4].valor, cor: CORG[4] }); else if (porCat.length > 5) top.push({ nome: `Outras ${porCat.length - 4}`, valor: N.soma(porCat.slice(4), (x) => x.valor), cor: "var(--dim)" });
+    const h = C.historicoPrecos(d), serie = C.serieMensal(d, 6);
+    return `<div class="linha-dia">${navMes()}</div>
+      <div class="grid"><div class="c5"><section class="card"><div class="placar"><div class="placar-num"><b>${UI.brl(g)}</b><span>${extrato.length ? `em ${extrato.length} ${UI.plural(extrato.length, "compra", "compras")}` : "nenhuma compra registrada"}${v == null || !gAnt ? "" : Math.abs(v) < 0.5 ? `, igual a ${nomeMes(iniAnt)}` : `, <span class="${v <= 0 ? "up" : "acc"}">${UI.sinal(v, 0, "%")}</span> em relação a ${nomeMes(iniAnt)}`}</span></div>
+            ${lim ? `<div class="placar-lado">${UI.barra((g / lim) * 100, g > lim ? "var(--ruim)" : g > lim * 0.85 ? "var(--aviso)" : "var(--marca)")}<p class="ajuda">${g > lim ? `${UI.brl(g - lim)} acima do limite de ${UI.brl(lim)}` : `restam ${UI.brl(lim - g)} do limite de ${UI.brl(lim)}`}</p></div>` : ""}</div>
+          <div class="kvs"><div class="kv"><span>Média dos outros meses</span><b>${media == null ? UI.SEM_DADOS : UI.brl(media)}</b></div>${eco ? `<div class="kv"><span>${eco > 0 ? "Pagou menos que o estimado" : "Pagou mais que o estimado"}</span><b>${UI.brl(Math.abs(eco))}</b></div>` : ""}${maior ? `<div class="kv"><span>Maior compra<small>${esc(maior.nome)}, ${UI.dataCurta(maior.dataCompra)}</small></span><b>${UI.brl(C.valorPago(maior))}</b></div>` : ""}</div>
+          ${!lim ? `<button class="link-acao" data-acao="nova-meta" data-tipo="gastos">Definir um limite por mês</button>` : ""}</section>
+          ${UI.card({ titulo: "Por categoria", corpo: porCat.length ? G.partes(top, UI.brl) : `<p class="ajuda">Sem gastos em ${nomeMes(st.mes)}.</p>` })}</div>
+        <div class="c7">${UI.card({ titulo: "Mês a mês", sub: "pago e estimado nos últimos 6 meses", corpo: C.mesesComGasto(d).length ? G.barras(serie.map((x) => ({ r: x.rotulo, v: [x.gasto, x.estimado], t: x.rotulo })), { series: [{ nome: "Pago", cor: "var(--g1)" }, { nome: "Estimado", cor: "var(--g4)" }], agrupado: true, moeda: true, altura: 200, meta: lim, metaRot: lim ? "limite de " + UI.brl(lim).replace(/,00$/, "") : "" }) : UI.vazio({ titulo: "Ainda sem gastos", texto: "Marque itens como comprados e o gasto aparece aqui." }) })}
+          ${UI.card({ titulo: "Por lugar", corpo: UI.barList(C.gastoPorMercado(d, ini, fim).map((x) => ({ nome: x.nome || "Sem lugar", valor: x.valor })), "var(--marca)") })}</div></div>
+      <div class="pilha">${UI.card({ titulo: `Compras de ${nomeMes(st.mes)}`, corpo: extrato.length ? UI.tabela({ chave: "extrato", limite: 10, larguras: "72px 1.6fr 1fr 100px 100px", cols: [{ r: "Data" }, { r: "Item", k: "titulo" }, { r: "Lugar" }, { r: "Quantidade", dir: true }, { r: "Pago", k: "valor", dir: true }],
+          linhas: extrato.map((c) => ({ chave: c.id, acao: `data-acao="editar-compra" data-id="${c.id}"`, cels: [UI.dataCurta(c.dataCompra), `<b>${esc(c.nome)}</b>`, esc(c.mercado || ""), N.qtdLegivel(c.quantidade, c.unidade), UI.brl(C.valorPago(c))] })) }) : `<p class="ajuda">Nenhuma compra neste mês.</p>` })}
+        ${UI.card({ titulo: "Preços que você já pagou", id: "sec-precos", sub: "por unidade, em todas as compras", corpo: h.length ? UI.tabela({ chave: "precos", limite: 8, larguras: "1.7fr 70px 110px 110px 110px 110px", cols: [{ r: "Produto", k: "titulo" }, { r: "Vezes", dir: true }, { r: "Último", k: "valor", dir: true }, { r: "Menor", dir: true }, { r: "Maior", dir: true }, { r: "Total", dir: true }],
+          linhas: h.map((x) => ({ chave: x.nome, cels: [`<b>${esc(x.nome)}</b><small>última em ${UI.dataCurta(x.ultimaData)}</small>`, x.vezes, x.ultimoPreco == null ? "" : `${UI.brl(x.ultimoPreco)}<small>/${esc(x.unidade)}</small>`, x.menor == null ? "" : UI.brl(x.menor), x.maior == null ? "" : UI.brl(x.maior), UI.brl(x.total)] })) }) : `<p class="ajuda">O histórico aparece quando você marca itens como comprados.</p>` })}</div>`;
   }
 
   // ------------------------------------------------------------------
   // EM CASA (estoque)
   // ------------------------------------------------------------------
   function naLista(d, alimentoId) { return d.compras.some((c) => c.status === "Pendente" && c.alimentoId === alimentoId); }
-
-  function alertas(d) {
-    const baixo = C.estoqueBaixo(d);
-    const venc = C.vencendo(d, 3);
-    if (!baixo.length && !venc.length) return "";
-    return `<div class="alertas-estoque">${baixo.map((e) => {
-      const a = AL.alimento(d, e.alimentoId);
-      if (!a) return "";
-      return `<div class="alerta-card perigo"><span class="ic">${UI.svg("alerta")}</span><div><b>Estoque baixo</b><p>${esc(a.nome)} está abaixo da quantidade mínima (${N.qtdLegivel(e.quantidade, e.unidade)} de ${N.qtdLegivel(e.minimo, e.unidade)}).</p></div>
-        ${naLista(d, a.id) ? `<span class="na-lista">${UI.svg("check")} na lista</span>` : `<button class="btn pequeno" data-acao="add-necessidade" data-alimento="${a.id}">+ Adicionar à lista de compras</button>`}</div>`;
-    }).join("")}${venc.map((e) => {
-      const a = AL.alimento(d, e.alimentoId);
-      const dias = N.diasEntre(N.hoje(0), e.validade);
-      return a ? `<div class="alerta-card aviso"><span class="ic">${UI.svg("aviso")}</span><div><b>Validade</b><p>${esc(a.nome)} ${dias < 0 ? "venceu em " + UI.dataCurta(e.validade) : dias === 0 ? "vence hoje" : "vence em " + dias + " " + UI.plural(dias, "dia", "dias")}.</p></div></div>` : "";
-    }).join("")}</div>`;
+  function linhaEstoque(d, e, a, plan) {
+    const baixo = C.abaixoDoMinimo(e), min = N.temValor(e.minimo) ? Number(e.minimo) : 0, p = plan[a.id] ? N.converter(plan[a.id], a.unidade, e.unidade) : null, falta = p != null && p > e.quantidade, passo = PASSO[e.unidade] || 1;
+    const dias = e.validade ? N.diasEntre(N.hoje(0), e.validade) : null, venc = dias != null && dias <= 3;
+    const val = dias == null ? "" : dias < 0 ? `venceu em ${UI.dataCurta(e.validade)}` : dias === 0 ? "vence hoje" : dias <= 7 ? `vence em ${dias} ${UI.plural(dias, "dia", "dias")}` : `validade ${UI.dataCurta(e.validade)}`;
+    const sub = [min ? `mínimo ${N.qtdLegivel(min, e.unidade)}` : "", p ? `${falta ? `<span class="acc">` : ""}cardápio pede ${N.qtdLegivel(p, e.unidade)}${falta ? "</span>" : ""}` : "", val ? `<span class="${venc ? "acc" : ""}">${val}</span>` : ""].filter(Boolean).join(", ");
+    return `<li class="estoque${baixo ? " baixo" : ""}" data-chave="${e.id}"><button class="estoque-txt" data-acao="editar-estoque" data-id="${e.id}"><b>${esc(a.nome)}</b>${sub ? `<small>${sub}</small>` : ""}</button>
+      ${baixo || falta ? naLista(d, a.id) ? `<span class="selo-tag">na lista</span>` : `<button class="btn pequeno" data-acao="add-necessidade" data-alimento="${a.id}">Comprar</button>` : ""}
+      <span class="qtd-ajuste"><button data-acao="ajustar-estoque" data-id="${e.id}" data-delta="${-passo}" aria-label="Diminuir ${esc(a.nome)}">${UI.svg("menos")}</button><b>${N.qtdLegivel(e.quantidade, e.unidade)}</b><button data-acao="ajustar-estoque" data-id="${e.id}" data-delta="${passo}" aria-label="Aumentar ${esc(a.nome)}">${UI.svg("mais")}</button></span></li>`;
   }
-
-  function tabela(d) {
-    const plan = AL.consumoPlanejado(d, N.hoje(0), N.hoje(6));
-    const lista = d.estoque.map((e) => ({ e, a: AL.alimento(d, e.alimentoId) })).filter((x) => x.a)
-      .sort((x, y) => (C.abaixoDoMinimo(y.e) - C.abaixoDoMinimo(x.e)) || x.a.nome.localeCompare(y.a.nome, "pt-BR"));
-    if (!lista.length) return UI.vazio({ icone: "📦", titulo: "Você ainda não controla nenhum estoque.", texto: "Registre o que tem em casa e defina um mínimo: o sistema avisa quando estiver acabando, desconta o que você come e soma o que você compra.", acao: "novo-estoque", rotulo: "Adicionar ao estoque" });
-    const gr = "grid-template-columns:minmax(150px,1.4fr) 150px 100px minmax(110px,1fr) 120px 96px 72px";
-    return `<div class="tabela-scroll"><div class="hd" style="${gr}"><i>Alimento</i><i class="r">Quantidade</i><i class="r">Mínimo</i><i>Nível</i><i class="r">Planejado 7 dias ${UI.dica("Quanto as refeições planejadas para os próximos 7 dias vão consumir deste alimento.")}</i><i class="r">Validade</i><i></i></div>` +
-      lista.map(({ e, a }) => {
-        const baixo = C.abaixoDoMinimo(e);
-        const min = N.temValor(e.minimo) ? Number(e.minimo) : 0;
-        const nivel = min ? Math.min(100, (e.quantidade / (min * 2)) * 100) : null;
-        const p = plan[a.id] ? N.converter(plan[a.id], a.unidade, e.unidade) : null;
-        const falta = p != null && p > e.quantidade;
-        const passo = PASSO[e.unidade] || 1;
-        const venc = e.validade && e.validade <= N.hoje(3);
-        return `<div class="rw ${baixo ? "linha-alerta" : ""}" style="${gr}">
-          <div><div class="nm">${AL.emojiAlimento(a)} ${esc(a.nome)}</div><div class="sub">${esc(a.categoria)}${e.atualizadoEm ? " · atualizado " + UI.rotuloRelativo(e.atualizadoEm).toLowerCase() : ""}</div></div>
-          <div class="r qtd-ajuste"><button class="btn fantasma" data-acao="ajustar-estoque" data-id="${e.id}" data-delta="${-passo}" aria-label="Diminuir">−</button><b class="${baixo ? "down" : ""}">${N.qtdLegivel(e.quantidade, e.unidade)}</b><button class="btn fantasma" data-acao="ajustar-estoque" data-id="${e.id}" data-delta="${passo}" aria-label="Aumentar">+</button></div>
-          <div class="r dim">${min ? N.qtdLegivel(min, e.unidade) : "—"}</div>
-          <div>${nivel == null ? `<span class="dim">sem mínimo</span>` : UI.barra(nivel, baixo ? "var(--down)" : nivel < 70 ? "var(--acc)" : "var(--up)", true)}</div>
-          <div class="r ${falta ? "down" : ""}">${p ? N.qtdLegivel(p, e.unidade) + (falta ? " ⚠" : "") : `<span class="dim">—</span>`}</div>
-          <div class="r ${venc ? "down" : "dim"}">${e.validade ? UI.dataCurta(e.validade) : "—"}</div>
-          <div class="r"><span class="cel-botoes">${!naLista(d, a.id) ? UI.botaoIcone("add-necessidade", "carrinho", "Adicionar à lista de compras", `data-alimento="${a.id}"`) : `<span class="na-lista-ic" title="Já está na lista">${UI.svg("check")}</span>`}${UI.botaoIcone("editar-estoque", "editar", "Editar", `data-id="${e.id}"`)}</span></div>
-        </div>`;
-      }).join("") + `</div>`;
-  }
-
   function emCasa(d) {
-    const baixo = C.estoqueBaixo(d).length, venc = C.vencendo(d, 7).length, integ = d.config.integracao;
-    const resumo = d.estoque.length ? `${d.estoque.length} ${UI.plural(d.estoque.length, "item", "itens")} · ${baixo ? `<span class="down">${baixo} abaixo do mínimo</span>` : "nada abaixo do mínimo"}${venc ? ` · ${venc} vencendo em 7 dias` : ""} · valor ≈ ${UI.brl(C.valorDoEstoque(d))}` : "";
-    return `${alertas(d)}
-      <div class="grid"><div class="c12">${UI.card({ titulo: "Em casa", sub: resumo || "o que existe em casa agora",
-        dica: `${integ.baixarEstoqueAoComer ? "Refeições realizadas descontam do estoque." : "Refeições não alteram o estoque."} ${integ.somarEstoqueAoComprar ? "Itens comprados somam ao estoque." : "Compras não alteram o estoque."} O valor estimado usa o preço cadastrado de cada alimento.`,
-        acoes: UI.botao("novo-estoque", "Item", { classe: "primario", icone: "mais" }), corpo: tabela(d) })}</div></div>`;
+    const plan = AL.consumoPlanejado(d, N.hoje(0), N.hoje(6)), integ = d.config.integracao;
+    const l = d.estoque.map((e) => ({ e, a: AL.alimento(d, e.alimentoId) })).filter((x) => x.a).sort((x, y) => x.a.nome.localeCompare(y.a.nome, "pt-BR"));
+    if (!l.length) return `<section class="card">${UI.vazio({ titulo: "O que você tem em casa", texto: "Registre a quantidade e um mínimo. O app avisa quando estiver acabando, desconta o que você come e soma o que você compra.", acao: "novo-estoque", rotulo: "Adicionar ao estoque" })}</section>`;
+    const urgente = (x) => C.abaixoDoMinimo(x.e) || (x.e.validade && x.e.validade <= N.hoje(3)), aten = l.filter(urgente), resto = l.filter((x) => !urgente(x)), grupos = {};
+    resto.forEach((x) => { (grupos[x.a.categoria || "Outros"] = grupos[x.a.categoria || "Outros"] || []).push(x); });
+    const semLista = aten.filter((x) => C.abaixoDoMinimo(x.e) && !naLista(d, x.a.id));
+    return `${aten.length ? `<section class="card"><header class="titulo-bloco"><h2>Precisa de atenção</h2>${semLista.length > 1 ? `<button class="btn pequeno primario" data-acao="estoque-repor-tudo">Pôr ${semLista.length} na lista</button>` : ""}</header><ul class="estoques">${aten.map((x) => linhaEstoque(d, x.e, x.a, plan)).join("")}</ul></section><div class="espaco"></div>` : ""}
+      ${resto.length ? `<section class="card"><header class="titulo-bloco"><h2>Em casa</h2><span>${d.estoque.length} ${UI.plural(d.estoque.length, "item", "itens")}, cerca de ${UI.brl(C.valorDoEstoque(d))}</span></header>${N.CATEGORIAS.filter((k) => grupos[k]).map((k) => `<h3 class="grupo-tit" aria-level="2">${esc(k)}</h3><ul class="estoques">${grupos[k].map((x) => linhaEstoque(d, x.e, x.a, plan)).join("")}</ul>`).join("")}
+        <p class="ajuda">${integ.baixarEstoqueAoComer ? "Refeições feitas descontam daqui." : "Refeições não mexem no estoque."} ${integ.somarEstoqueAoComprar ? "Itens comprados somam." : "Compras não mexem no estoque."} Dá para mudar em Ajustes.</p></section>` : ""}`;
   }
 
   App.registrarPagina("compras", {
     titulo: "Compras",
     render(d, rota) {
-      const aba = ABAS.some((x) => x.k === rota.param) ? rota.param : "lista";
-      const pend = d.compras.filter((c) => c.status === "Pendente").length, baixo = C.estoqueBaixo(d).length;
-      const abas = UI.abas(ABAS.map((x) => x.k === "lista" ? Object.assign({ n: pend }, x) : x.k === "estoque" && baixo ? Object.assign({ n: baixo }, x) : x), aba, "aba-compras");
-      const corpo = aba === "gastos" ? gastos(d) : aba === "estoque" ? emCasa(d) : `${barraMes(d)}${atrasados(d)}<div class="grid"><div class="c12">${lista(d)}</div></div>`;
-      const falta = C.doMes(d, C.mesAtual()).filter((c) => c.status === "Pendente").length;
-      const mercado = `<button class="btn primario btn-mercado" data-acao="modo-mercado" title="A lista em tela cheia, para usar dentro do mercado">🛒<span class="btn-txt">Modo mercado${falta ? ` · ${falta}` : ""}</span></button>`;
-      return `<div class="cabecalho-pagina"><div><h1>Compras</h1><p class="sub">O que comprar, o que tem em casa e quanto gastou</p></div><div class="cab-acoes">${abas}${mercado}</div></div>${corpo}`;
-    },
-    depois(d) {
-      if (document.getElementById("graf-gastos-mes")) G.renderGastosMes("graf-gastos-mes", C.serieMensal(d, 6));
-      if (document.getElementById("graf-gastos-cat")) {
-        const ini = st.mes + "-01";
-        const pc = C.gastoPorCategoria(d, ini, N.fimMes(ini));
-        const top = pc.slice(0, 4);
-        if (pc.length > 4) top.push({ nome: "Outros", valor: N.soma(pc.slice(4), (x) => x.valor) });
-        G.renderRosca("graf-gastos-cat", top, UI.brl);
-      }
+      const aba = ABAS.some((x) => x.k === rota.param) ? rota.param : "lista", falta = C.doMes(d, C.mesAtual()).filter((c) => c.status === "Pendente").length;
+      const acoes = aba === "lista" ? (falta ? UI.botao("modo-mercado", "Modo mercado", { classe: "primario", icone: "carrinho" }) : "") + (C.doMes(d, st.mes).length ? UI.botaoIcone("compras-menu", "opcoes", "Opções da lista") : "") : aba === "estoque" && d.estoque.length ? UI.botao("novo-estoque", "Adicionar", { classe: "primario", icone: "mais" }) : "";
+      const corpo = aba === "gastos" ? gastos(d) : aba === "estoque" ? emCasa(d) : `<div class="linha-dia">${navMes()}</div>${atrasados(d)}${lista(d)}`;
+      return UI.barraPagina(UI.abas(ABAS, aba, "aba-compras"), acoes) + corpo;
     }
   });
 
   App.registrarAcoes({
-    "aba-compras": (el) => App.ir("compras", el.dataset.k === "lista" ? null : el.dataset.k, { manterRolagem: true }),
+    "aba-compras": (el) => App.ir("compras", el.dataset.k === "lista" ? null : el.dataset.k),
+    "compras-dobra": (el) => { st.abertos[el.dataset.k] = !st.abertos[el.dataset.k]; App.renderizar(); },
+    "compras-menu": () => {
+      const d = App.dados(), ant = C.mesAnterior(st.mes), n = C.doMes(d, ant).filter((c) => c.status !== "Cancelado").length, comprados = C.doMes(d, st.mes).filter((c) => c.status === "Comprado" || c.status === "Tenho").length;
+      UI.menuAcoes("Lista de " + nomeMes(st.mes), [
+        { r: "Adicionar com todos os detalhes", ic: "mais", acao: "nova-compra", dados: { mes: st.mes } },
+        n && { r: `Copiar a lista de ${nomeMes(ant)}`, s: "os itens entram como “falta comprar”, sem repetir", ic: "copiar", acao: "copiar-mes-compras" },
+        { r: "Compartilhar o que falta", s: "envia a lista em texto", ic: "compartilhar", acao: "compras-compartilhar" },
+        comprados && { r: "Voltar tudo para “falta comprar”", ic: "voltar", acao: "compras-reiniciar" }
+      ]);
+    },
+    "compras-compartilhar": () => {
+      const d = App.dados(), l = C.doMes(d, st.mes).filter((c) => c.status === "Pendente").sort((a, b) => N.CATEGORIAS.indexOf(a.categoria) - N.CATEGORIAS.indexOf(b.categoria) || a.nome.localeCompare(b.nome, "pt-BR"));
+      if (!l.length) { UI.toast("Não falta nada para comprar."); return; }
+      let cat = "", t = `Lista de compras, ${nomeMes(st.mes)}\n`;
+      l.forEach((c) => { if (c.categoria !== cat) { cat = c.categoria; t += `\n${cat}\n`; } t += `- ${c.nome}, ${N.qtdLegivel(c.quantidade, c.unidade)}\n`; });
+      const copiar = () => (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => UI.toast("Lista copiada. É só colar na conversa."), () => UI.toast("Não consegui copiar a lista.")) : UI.toast("Este navegador não permite copiar."));
+      if (navigator.share) navigator.share({ title: "Lista de compras", text: t }).catch((e) => { if (e && e.name !== "AbortError") copiar(); }); else copiar();
+    },
+    "compras-reiniciar": () => { const d = App.dados(); App.comDesfazer("Tudo voltou para “falta comprar”.", () => C.doMes(d, st.mes).forEach((c) => { if (c.status !== "Comprado" && c.status !== "Tenho") return; const a = c.status; c.status = "Pendente"; C.aoMudarStatusCompra(d, c, a); })); },
     "ajustar-estoque": (el) => {
-      const d = App.dados();
-      const e = C.itemEstoque(d, el.dataset.id);
+      const d = App.dados(), e = C.itemEstoque(d, el.dataset.id);
       if (!e) return;
-      e.quantidade = N.arred(Math.max(0, Number(e.quantidade) + Number(el.dataset.delta)), 3);
-      e.atualizadoEm = N.hoje(0);
+      e.quantidade = N.arred(Math.max(0, Number(e.quantidade) + Number(el.dataset.delta)), 3); e.atualizadoEm = N.hoje(0);
       App.salvar();
     },
-    "status-lista": (el) => { st.status = el.dataset.k; App.renderizar(); },
-    "mes-compras": (el) => { st.mes = el.dataset.k; App.renderizar(); },
+    "estoque-repor-tudo": () => { const d = App.dados(), l = C.estoqueBaixo(d).filter((e) => AL.alimento(d, e.alimentoId) && !naLista(d, e.alimentoId)); App.comDesfazer(`${l.length} itens na lista de compras.`, () => l.forEach((e) => C.adicionarNecessidade(d, e.alimentoId))); },
+    "mes-compras": (el) => { st.mes = el.dataset.hoje ? C.mesAtual() : N.addMeses(st.mes + "-01", Number(el.dataset.delta)).slice(0, 7); App.renderizar(); },
     "copiar-mes-compras": () => {
-      const d = App.dados(), ant = C.mesAnterior(st.mes);
-      const n = C.copiarMes(JSON.parse(JSON.stringify(d)), ant, st.mes); // conta antes, para a mensagem
+      const d = App.dados(), ant = C.mesAnterior(st.mes), n = C.copiarMes(JSON.parse(JSON.stringify(d)), ant, st.mes); // conta antes, para a mensagem
       if (!n) { UI.toast(`Os itens de ${nomeMes(ant)} já estão nesta lista.`); return; }
-      st.status = "todos";
       App.comDesfazer(`${n} ${UI.plural(n, "item copiado", "itens copiados")} de ${nomeMes(ant)}.`, () => C.copiarMes(d, ant, st.mes));
     },
-    "trazer-atrasados": () => {
-      const d = App.dados(), lista = C.pendentesAtrasados(d, st.mes);
-      App.comDesfazer(`${lista.length} ${UI.plural(lista.length, "item trazido", "itens trazidos")} para ${nomeMes(st.mes)}.`, () => C.moverParaMes(d, lista, st.mes));
-    },
-    "cat-compra": (el) => { st.cat = el.dataset.k; App.renderizar(); }
+    "trazer-atrasados": () => { const d = App.dados(), l = C.pendentesAtrasados(d, st.mes); App.comDesfazer(`${l.length} ${UI.plural(l.length, "item trazido", "itens trazidos")} para ${nomeMes(st.mes)}.`, () => C.moverParaMes(d, l, st.mes)); }
   });
   App.registrarMudancas({
     "mercado-compra": (el) => { st.mercado = el.value; App.renderizar(); },
-    "ano-compras": (el) => { st.mes = el.value + st.mes.slice(4); App.renderizar(); },
-    "busca-compra": (el) => {
-      st.busca = el.value;
-      const pos = el.selectionStart;
-      App.renderizar();
-      const novo = document.querySelector('[data-digitar="busca-compra"]');
-      if (novo) { novo.focus(); try { novo.setSelectionRange(pos, pos); } catch (e) { /* ignora */ } }
+    "busca-compra": (el) => { st.busca = el.value; App.renderizar(); },
+    // "2 kg de arroz" + Enter: entra na lista do mês aberto
+    "compra-rapida": (form) => {
+      const inp = form.querySelector("input"), t = inp.value.trim();
+      if (!t) { inp.focus(); return; }
+      const d = App.dados(), x = window.Entender.itemDeCompra(t), a = AL.alimentoPorNome(d, x.nome), un = x.unidade || (a ? a.precoUnidade || N.unidadeCompraPadrao(a.unidade) : "un"), qtd = x.quantidade || 1;
+      const ja = d.compras.find((c) => c.status === "Pendente" && C.mesDaCompra(c) === st.mes && window.Taco.norm(c.nome) === window.Taco.norm(x.nome));
+      inp.value = "";
+      if (ja) { UI.toast(`${ja.nome} já está na lista.`); return; }
+      const sug = window.Taco.buscar(x.nome, 1)[0], item = { id: N.novoId(), usuarioId: d.usuarios[0].id, origem: "manual", auto: false, motivo: "", criadoEm: N.hoje(0), dataPrevista: null, nome: a ? a.nome : x.nome.replace(/^./, (c) => c.toUpperCase()), alimentoId: a ? a.id : null,
+        categoria: a ? a.categoria : sug && sug.pontos > 9 ? sug.categoria : "Outros", quantidade: qtd, unidade: un, precoEstimado: a ? C.estimarPreco(d, a.id, qtd, un) : null, precoPago: null, mercado: (a && a.mercado) || "Mercado", prioridade: "Normal", status: "Pendente", dataCompra: null, obs: "", mes: st.mes };
+      d.compras.push(item);
+      App.salvar(`${item.nome} na lista.`);
     }
   });
 })();

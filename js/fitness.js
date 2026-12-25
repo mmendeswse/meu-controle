@@ -27,7 +27,7 @@
     { chave: "imc", rotulo: "IMC", un: "", fonte: "calculado", casas: 1, dica: "Índice de Massa Corporal = peso ÷ altura². É informativo: não diferencia músculo de gordura." },
     { chave: "pescoco", rotulo: "Pescoço", un: "cm", fonte: "medidas", casas: 1 },
     { chave: "peito", rotulo: "Peito", un: "cm", fonte: "medidas", casas: 1 },
-    { chave: "cintura", rotulo: "Cintura", un: "cm", fonte: "medidas", casas: 1, dica: "Medida na altura do umbigo ou na parte mais estreita do tronco — use sempre o mesmo ponto." },
+    { chave: "cintura", rotulo: "Cintura", un: "cm", fonte: "medidas", casas: 1, dica: "Medida na altura do umbigo ou na parte mais estreita do tronco. Use sempre o mesmo ponto." },
     { chave: "abdomen", rotulo: "Abdômen", un: "cm", fonte: "medidas", casas: 1 },
     { chave: "quadril", rotulo: "Quadril", un: "cm", fonte: "medidas", casas: 1 },
     { chave: "bracoD", rotulo: "Braço direito", un: "cm", fonte: "medidas", casas: 1 },
@@ -172,6 +172,12 @@
       .sort((a, b) => ids[b.treinoId].localeCompare(ids[a.treinoId]) || (Number(b.carga) || 0) - (Number(a.carga) || 0));
     return l.length ? Object.assign({ data: ids[l[0].treinoId] }, l[0]) : null;
   }
+  // treino começado e esquecido aberto: no dia seguinte conta como feito, com o que foi marcado
+  function fecharAbertos(d) {
+    const hj = N.hoje(0), l = d.treinos.filter((t) => t.status === "Planejado" && t.data < hj && seriesDoTreino(d, t.id).some((s) => s.status === "Feito"));
+    l.forEach((t) => { t.status = "Realizado"; d.series.forEach((s) => { if (s.treinoId === t.id && s.status === "Pendente") s.status = "Pulado"; }); });
+    return l;
+  }
   // cria uma sessão a partir de uma ficha (já com as cargas da última vez)
   function iniciarTreino(d, opcoes) {
     const f = opcoes.fichaId ? ficha(d, opcoes.fichaId) : null;
@@ -305,6 +311,23 @@
   // ---------------------------------------------------------------------
   // evolução de carga
   // ---------------------------------------------------------------------
+  // exercícios comuns de academia, para montar a ficha escolhendo em vez de digitar
+  const CATALOGO = Object.entries({
+    "Peito": "Supino reto com barra|Supino reto com halteres|Supino inclinado com barra|Supino inclinado com halteres|Supino declinado|Supino na máquina|Crucifixo reto|Crucifixo inclinado|Voador (peck deck)|Crossover|Flexão de braço|Mergulho nas paralelas",
+    "Costas": "Puxada frontal|Puxada com triângulo|Barra fixa|Remada curvada|Remada baixa|Remada unilateral com halter|Remada cavalinho|Remada na máquina|Pulldown|Levantamento terra|Pullover|Extensão lombar",
+    "Pernas": "Agachamento livre|Agachamento no Smith|Agachamento búlgaro|Agachamento hack|Leg press 45°|Leg press horizontal|Cadeira extensora|Cadeira flexora|Mesa flexora|Stiff|Afundo|Passada|Panturrilha em pé|Panturrilha sentado|Panturrilha no leg press|Cadeira adutora",
+    "Glúteos": "Elevação pélvica|Cadeira abdutora|Coice na polia|Glúteo na máquina|Agachamento sumô|Subida no banco",
+    "Ombros": "Desenvolvimento com halteres|Desenvolvimento com barra|Desenvolvimento na máquina|Desenvolvimento Arnold|Elevação lateral|Elevação lateral na polia|Elevação frontal|Crucifixo inverso|Face pull|Remada alta|Encolhimento",
+    "Bíceps": "Rosca direta|Rosca alternada|Rosca martelo|Rosca Scott|Rosca concentrada|Rosca na polia|Rosca inversa",
+    "Tríceps": "Tríceps na polia|Tríceps corda|Tríceps testa|Tríceps francês|Tríceps banco|Tríceps coice|Supino fechado",
+    "Abdômen": "Abdominal supra|Abdominal infra|Abdominal na máquina|Abdominal na polia|Abdominal oblíquo|Abdominal bicicleta|Prancha|Prancha lateral|Elevação de pernas",
+    "Cardio": "Esteira|Bicicleta ergométrica|Elíptico|Escada|Remo ergométrico|Corrida|Caminhada|Pular corda|Natação|Spinning",
+    "Corpo inteiro": "Burpee|Kettlebell swing|Thruster|Arremesso|Wall ball"
+  }).reduce((l, g) => l.concat(g[1].split("|").map((nome) => ({ nome, grupo: g[0] }))), []);
+  function grupoDoExercicio(d, nome) {
+    const k = String(nome || "").trim().toLowerCase(), meu = d.exercicios.find((e) => e.nome.toLowerCase() === k), cat = CATALOGO.find((e) => e.nome.toLowerCase() === k);
+    return (meu && meu.grupo) || (cat && cat.grupo) || null;
+  }
   function nomesExercicios(d) {
     const v = {};
     d.series.forEach((s) => { if (s.exercicio) v[s.exercicio] = true; });
@@ -373,10 +396,11 @@
   }
 
   global.Fitness = {
+    CATALOGO, grupoDoExercicio,
     METRICAS, METRICA, CAMPOS_MEDIDA,
     perfil, pesagens, medidas, pesoNaData, altura, imc, classificacaoIMC,
     serie, primeiro, atual, valorEm, variacao, tendencia, historicoCorporal, pesagemDoDia, medidaDoDia, diasSemPesar, pesoInicial,
-    ficha, fichasOrdenadas, exerciciosDaFicha, repsTexto,
+    ficha, fichasOrdenadas, exerciciosDaFicha, repsTexto, fecharAbertos,
     treino, treinosOrdenados, treinosNoPeriodo, treinosDoDia, seriesDoTreino, volumeSerie, volumeTreino, progressoTreino,
     ultimaExecucao, iniciarTreino, excluirTreino,
     planoOrdenado, planoDoDiaSemana, planoTreinoNoDia, temPlano, nomePlano, inicioUso, situacaoDoDia, estatisticas, semanaAtual,

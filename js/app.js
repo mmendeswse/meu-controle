@@ -7,9 +7,11 @@
  * Cada página vive em js/paginas/<nome>.js e se registra assim:
  *
  *   App.registrarPagina("compras", {
- *     titulo: "Compras",
+ *     titulo: "Compras",                       // ou titulo(d, rota)
+ *     sub(d, rota)     { return "texto"; },    // linha pequena acima do título (opcional)
+ *     voltar(d, rota)  { return "academia"; }, // mostra a seta de voltar (opcional)
  *     render(d, rota)  { return "<html>"; },   // obrigatório
- *     depois(d, rota)  { ...gráficos... },     // opcional
+ *     depois(d, rota)  { ... },                // depois de desenhar (opcional)
  *   });
  *   App.registrarAcoes({ "marcar-comprado": (el, ev) => { ... } });
  *   App.registrarMudancas({ "filtro-mercado": (el) => { ... } });
@@ -17,6 +19,9 @@
  * Salvar sempre passa por App.salvar(), que antes de gravar roda a
  * integração (lista de compras automática a partir do planejamento e do
  * estoque mínimo) — assim as telas nunca ficam dessincronizadas.
+ *
+ * Redesenhar a mesma tela troca só o que mudou (morfar.js); ir para outra
+ * tela troca tudo e anima a entrada.
  * -----------------------------------------------------------------------
  */
 (function () {
@@ -25,9 +30,8 @@
   const A = window.Armazenamento;
   const N = window.Nucleo;
   const UI = window.UI;
-  const G = window.Graficos;
 
-  const VERSAO_APP = "4.3.0";
+  const VERSAO_APP = "5.0.0";
   let DADOS = null;
   let ROTA = { secao: "dashboard", param: null };
   const PAGINAS = {};
@@ -36,10 +40,12 @@
   const estado = {}; // estado de interface por página (filtros, datas…) — não é salvo
 
   // menu na ordem do dia: o roteiro de hoje, depois cada área na ordem em que é usada
-  const MENU = ["dashboard", "evolucao", "alimentacao", "academia", "bemestar", "compras", "metas", "relatorios", "configuracoes"];
+  const MENU = ["dashboard", "evolucao", "alimentacao", "academia", "saude", "bemestar", "compras", "metas", "relatorios", "configuracoes"];
   // telas antigas que viraram abas (links salvos e alertas continuam funcionando)
-  const ALIAS = { refeicoes: ["alimentacao", "semana"], estoque: ["compras", "estoque"], habitos: ["bemestar", "habitos"], remedios: ["bemestar", "remedios"],
+  const ALIAS = { refeicoes: ["alimentacao", "semana"], estoque: ["compras", "estoque"], habitos: ["bemestar", "habitos"], remedios: ["saude", "remedios"],
     jejum: ["bemestar", "jejum"], conquistas: ["metas", "conquistas"] };
+  // abas que mudaram de tela
+  const MUDOU = { "bemestar/remedios": ["saude", "remedios"] };
   const POS_RENDER = []; // funções chamadas depois de cada tela desenhada (tutoriais…)
   const POS_SALVAR = []; // funções chamadas depois de cada salvamento (lembretes, conquistas…)
 
@@ -56,6 +62,8 @@
     try { fn(el, null); } catch (err) { console.error(err); UI.toast("Erro: " + err.message); }
   }
   function registrarMudancas(mapa) { Object.assign(MUDANCAS, mapa); }
+  // chama uma mudança registrada (formulários de uma linha, com data-enviar)
+  function mudar(nome, el, ev) { const fn = MUDANCAS[nome]; if (fn) { try { fn(el, ev); } catch (err) { console.error(err); UI.toast("Erro: " + err.message); } } }
   function aoSalvar(fn) { POS_SALVAR.push(fn); }
   function aoRenderizar(fn) { POS_RENDER.push(fn); }
 
@@ -85,6 +93,8 @@
   function ir(secao, param, opc) {
     if (secao && secao.indexOf("/") !== -1 && !param) { const p = secao.split("/"); secao = p[0]; param = p.slice(1).join("/"); }
     if (ALIAS[secao]) { param = ALIAS[secao][1]; secao = ALIAS[secao][0]; }
+    const mudou = MUDOU[secao + "/" + param];
+    if (mudou) { secao = mudou[0]; param = mudou[1]; }
     if (!PAGINAS[secao]) secao = "dashboard";
     ROTA = { secao, param: param || null };
     const hash = "#/" + secao + (param ? "/" + encodeURIComponent(param) : "");
@@ -108,60 +118,76 @@
   }
   function rota() { return ROTA; }
 
+  const texto = (v, d) => (typeof v === "function" ? v(d, ROTA) : v) || "";
+  let desenhada = ""; // qual tela está na página (secao/param)
   function renderizar() {
     if (window.Personalizar) window.Personalizar.aplicar(DADOS);
-    if (window.Areas) { window.Areas.aplicarNavegacao(DADOS); montarItensFab(); }
+    if (window.Areas) window.Areas.aplicarNavegacao(DADOS);
     const pag = PAGINAS[ROTA.secao] || PAGINAS.dashboard;
     const secaoMenu = pag.menu || ROTA.secao;
-    document.querySelectorAll("#navPrincipal button, #tabBar button[data-secao], #maisSheet button[data-secao]").forEach((b) => b.classList.toggle("ativo", b.dataset.secao === secaoMenu));
+    document.querySelectorAll("#navPrincipal button, #tabBar button[data-secao], #maisSheet button[data-secao], #btnAjudaLateral").forEach((b) => {
+      const at = b.dataset.secao === secaoMenu;
+      b.classList.toggle("ativo", at);
+      if (at) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
     const btnMais = document.querySelector("#tabBar [data-mais]");
-    if (btnMais) btnMais.classList.toggle("ativo", (window.Areas && window.Areas.maisAtuais ? window.Areas.maisAtuais : SECOES_MAIS).indexOf(secaoMenu) !== -1);
+    if (btnMais) btnMais.classList.toggle("ativo", !!(window.Areas && window.Areas.maisAtuais) && window.Areas.maisAtuais.indexOf(secaoMenu) !== -1);
     document.body.dataset.secao = secaoMenu;
     fecharMais();
-    document.title = (pag.titulo ? pag.titulo + " · " : "") + (window.Personalizar ? window.Personalizar.nomeApp(DADOS) : "Meu Controle");
-    G.destruirTodos();
-    const cont = document.getElementById("conteudo");
+    const titulo = texto(pag.titulo, DADOS);
+    document.title = (titulo ? titulo.replace(/<[^>]*>/g, "") + " | " : "") + (window.Personalizar ? window.Personalizar.nomeApp(DADOS) : "Meu Controle");
+    montarTopo(pag, titulo);
+    const cont = document.getElementById("conteudo"), qual = ROTA.secao + "/" + (ROTA.param || "");
     try {
-      cont.innerHTML = faixaDemo() + pag.render(DADOS, ROTA);
+      const html = faixaDemo() + pag.render(DADOS, ROTA);
+      if (desenhada === qual && pag.inteira !== true) window.Morfar(cont, html); else cont.innerHTML = html;
+      desenhada = qual;
       if (pag.depois) pag.depois(DADOS, ROTA);
     } catch (e) {
       console.error(e);
-      cont.innerHTML = `<div class="vazio"><b>Algo deu errado ao montar esta tela.</b><p>${UI.esc(e.message)}</p><button class="btn" data-acao="ir" data-secao="dashboard">Voltar para Hoje</button></div>`;
+      desenhada = "";
+      cont.innerHTML = `<div class="card"><div class="vazio"><b>Esta tela não abriu.</b><p>O erro foi: ${UI.esc(e.message)}. Seus dados continuam guardados.</p><button class="btn primario" data-acao="ir" data-secao="dashboard">Ir para Hoje</button></div></div>`;
     }
     atualizarBadge();
     atualizarRodape();
     POS_RENDER.forEach((fn) => { try { fn(DADOS, ROTA); } catch (e) { console.error(e); } });
   }
+  // título da tela, linha de cima e seta de voltar
+  function montarTopo(pag, titulo) {
+    const h = document.getElementById("topoTitulo"), sub = document.getElementById("topoSub"), v = document.getElementById("btnVoltar");
+    if (h.innerHTML !== titulo) h.innerHTML = titulo;
+    const s = texto(pag.sub, DADOS);
+    if (sub.innerHTML !== s) sub.innerHTML = s;
+    const alvo = texto(pag.voltar, DADOS);
+    v.hidden = !alvo;
+    v.dataset.alvo = alvo || "";
+  }
 
   function faixaDemo() {
     if (!DADOS.demo || estado.demoOculto) return "";
-    return `<div class="faixa-demo">
-      <div><b>Você está vendo dados de exemplo.</b> Todos os registros são fictícios, só para mostrar o sistema funcionando.</div>
-      <div class="acoes">
-        <button class="btn pequeno" data-acao="ocultar-demo">Continuar explorando</button>
-        <button class="btn pequeno perigo" data-acao="remover-demo">Apagar exemplo e começar do zero</button>
-      </div></div>`;
+    return `<div class="faixa-demo" data-chave="faixa-demo"><p><b>Dados de exemplo.</b> Tudo aqui é fictício, para você conhecer o app.</p>
+      <div class="acoes"><button class="btn pequeno" data-acao="ocultar-demo">Continuar olhando</button><button class="btn pequeno primario" data-acao="remover-demo">Começar com os meus dados</button></div></div>`;
   }
 
   // ---------------------------------------------------------------------
   // notificações
   // ---------------------------------------------------------------------
-  const COR_NIVEL = { perigo: "var(--down)", aviso: "var(--acc)", sucesso: "var(--up)", info: "var(--azul)" };
-  const ICONE_NIVEL = { perigo: "alerta", aviso: "aviso", sucesso: "ok", info: "info" };
+  const NIVEL = { perigo: ["ruim", "alerta"], aviso: ["aviso", "aviso"], sucesso: ["ok", "ok"], info: ["info", "info"] };
   function atualizarBadge() {
     const n = window.Insights.naoLidas(DADOS).length;
     const b = document.getElementById("badgeNotificacoes");
     b.textContent = n > 9 ? "9+" : n;
-    b.style.display = n ? "flex" : "none";
+    b.hidden = !n;
+    document.getElementById("btnNotificacoes").setAttribute("aria-label", n ? `Avisos, ${b.textContent} ${UI.plural(n, "novo", "novos")}` : "Avisos");
   }
   function preencherNotificacoes() {
     const drop = document.getElementById("dropdownNotificacoes");
     const lista = window.Insights.gerarAlertas(DADOS);
     const lidas = window.Insights.lidas(DADOS);
-    drop.innerHTML = `<div class="dropdown-topo"><b>Notificações</b><button class="link-acao" data-acao="ir" data-secao="configuracoes" data-param="alertas">Configurar</button></div>` +
-      (!lista.length ? `<div class="dropdown-vazio">Nenhum alerta agora. Tudo em ordem.</div>` :
+    drop.innerHTML = `<div class="dropdown-topo"><b>Avisos</b><button class="link-acao" data-acao="ir" data-secao="configuracoes" data-param="alertas">Escolher quais</button></div>` +
+      (!lista.length ? `<div class="dropdown-vazio">Nenhum aviso agora.</div>` :
         lista.map((a) => `<button class="dropdown-item${lidas[a.chave] ? " lida" : ""}" data-acao="ir" data-secao="${a.rota}">
-          <span class="ic" style="color:${COR_NIVEL[a.nivel]};background:color-mix(in srgb, ${COR_NIVEL[a.nivel]} 16%, transparent)">${UI.svg(ICONE_NIVEL[a.nivel])}</span>
+          <span class="ic" style="--n:var(--${NIVEL[a.nivel][0]});--n-txt:var(--${NIVEL[a.nivel][0]}-txt)">${UI.svg(NIVEL[a.nivel][1])}</span>
           <span><b>${UI.esc(a.titulo)}</b><p>${UI.esc(a.texto)}</p></span></button>`).join(""));
     window.Insights.marcarLidas(DADOS);
     A.salvarDados(DADOS, true, true);
@@ -172,7 +198,6 @@
     const drop = document.getElementById("dropdownNotificacoes");
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      fecharFab();
       drop.classList.toggle("on");
       btn.setAttribute("aria-expanded", drop.classList.contains("on"));
       if (drop.classList.contains("on")) preencherNotificacoes();
@@ -183,48 +208,21 @@
   }
 
   // ---------------------------------------------------------------------
-  // botão "+" (registro rápido)
+  // atalhos da janela Registrar (registrar.js), na ordem do dia
   // ---------------------------------------------------------------------
-  // na ordem do dia: pesar ao acordar, comer, beber água, treinar, comprar
   const RAPIDO = [
-    { acao: "rapido-peso", icone: "⚖️", rotulo: "Peso e medidas" },
-    { acao: "rapido-refeicao", icone: "🍽️", rotulo: "Refeição" },
-    { acao: "rapido-agua", icone: "💧", rotulo: "Água" },
-    { acao: "rapido-treino", icone: "🏋️", rotulo: "Treino" },
-    { acao: "rapido-checkin", icone: "🙂", rotulo: "Check-in: sono, humor, passos" },
-    { acao: "rapido-jejum", icone: "⏳", rotulo: "Jejum" },
-    { acao: "rapido-compra", icone: "🛒", rotulo: "Item na lista de compras" },
-    { acao: "rapido-alimento", icone: "🥦", rotulo: "Novo alimento" },
-    { acao: "rapido-escanear", icone: "📷", rotulo: "Escanear código de barras" }
+    { acao: "rapido-refeicao", ic: "refeicao", cor: "c-comer", rotulo: "Refeição" },
+    { acao: "rapido-agua", ic: "agua", cor: "c-agua", rotulo: "Água" },
+    { acao: "rapido-peso", ic: "peso", cor: "c-corpo", rotulo: "Peso" },
+    { acao: "rapido-checkin", ic: "humor", cor: "c-bem", rotulo: "Sono e humor" },
+    { acao: "rapido-treino", ic: "academia", cor: "c-treino", rotulo: "Treino" },
+    { acao: "rapido-sinal", ic: "pressao", cor: "c-saude", rotulo: "Pressão e sinais" },
+    { acao: "rapido-compra", ic: "compras", cor: "c-compras", rotulo: "Item da lista" },
+    { acao: "rapido-jejum", ic: "jejum", cor: "c-bem", rotulo: "Jejum" },
+    { acao: "rapido-consulta", ic: "consulta", cor: "c-saude", rotulo: "Consulta" },
+    { acao: "rapido-escanear", ic: "codigo", cor: "c-comer", rotulo: "Código de barras" },
+    { acao: "rapido-alimento", ic: "mais", cor: "c-comer", rotulo: "Novo alimento" }
   ];
-  // os atalhos do botão + seguem as áreas ligadas em Ajustes
-  let assinaturaFab = "";
-  function montarItensFab() {
-    const menu = document.getElementById("fabMenu");
-    if (!menu || !DADOS) return;
-    let itens = RAPIDO.filter((r) => !window.Areas || window.Areas.rapidoVisivel(DADOS, r.acao));
-    if (window.Navegacao) itens = window.Navegacao.itensFab(DADOS, itens);
-    const fab = document.getElementById("fab");
-    if (fab) fab.hidden = !itens.length;
-    const ass = itens.map((r) => r.acao).join(",");
-    if (ass === assinaturaFab) return;
-    assinaturaFab = ass;
-    menu.innerHTML = itens.map((r) => `<button class="fab-item" data-acao="${r.acao}" role="menuitem"><span>${r.icone}</span>${r.rotulo}</button>`).join("");
-  }
-  function montarFab() {
-    montarItensFab();
-    document.getElementById("fab").addEventListener("click", (e) => {
-      e.stopPropagation();
-      const aberto = document.body.classList.toggle("fab-aberto");
-      document.getElementById("fab").setAttribute("aria-expanded", aberto);
-    });
-    document.addEventListener("click", (e) => { if (!e.target.closest("#fabMenu") && !e.target.closest("#fab")) fecharFab(); });
-  }
-  function fecharFab() {
-    document.body.classList.remove("fab-aberto");
-    const f = document.getElementById("fab");
-    if (f) f.setAttribute("aria-expanded", "false");
-  }
 
   // ---------------------------------------------------------------------
   // delegação de eventos
@@ -237,13 +235,12 @@
       const fn = ACOES[acao];
       if (!fn) return;
       if (el.tagName === "A") e.preventDefault();
-      if (el.closest("#fabMenu")) fecharFab();
       if (el.closest("#dropdownNotificacoes")) document.getElementById("dropdownNotificacoes").classList.remove("on");
       try { fn(el, e); } catch (err) { console.error(err); UI.toast("Erro: " + err.message); }
     });
     // selos e itens com role=button respondem ao teclado
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { UI.fecharModal(); fecharFab(); document.getElementById("dropdownNotificacoes").classList.remove("on"); return; }
+      if (e.key === "Escape") { UI.fecharModal(); document.getElementById("dropdownNotificacoes").classList.remove("on"); return; }
       if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button][data-acao]")) { e.preventDefault(); e.target.click(); }
     });
     document.addEventListener("change", (e) => {
@@ -258,7 +255,9 @@
       const fn = MUDANCAS[el.dataset.digitar];
       if (fn) fn(el, e);
     });
-    document.getElementById("scrim").addEventListener("click", UI.fecharModal);
+    // formulários de uma linha: data-enviar="nome" (Enter ou o botão)
+    document.addEventListener("submit", (e) => { const f = e.target.closest("form[data-enviar]"); if (!f) return; e.preventDefault(); mudar(f.dataset.enviar, f, e); });
+    document.getElementById("scrim").addEventListener("click", () => UI.fecharModal());
   }
 
   // ações globais
@@ -267,45 +266,54 @@
     "fechar-modal": () => UI.fecharModal(),
     "ocultar-demo": () => { estado.demoOculto = true; renderizar(); },
     "abrir-mais": () => abrirMais(),
+    // "Mostrar todos" das listas longas: fica lembrado até sair do app
+    "tabela-todos": (el) => { const t = (estado.tabelas = estado.tabelas || {}); t[el.dataset.k] = !t[el.dataset.k]; renderizar(); },
     "remover-demo": () => UI.confirmar({
       titulo: "Apagar dados de exemplo", texto: "Todos os registros fictícios serão apagados e o sistema começa do zero, pronto para os seus dados.",
       rotulo: "Apagar exemplo", aoConfirmar: () => { DADOS = A.resetCompleto(); DADOS.config.boasVindas = true; A.salvarDados(DADOS, true); ir("dashboard"); UI.toast("Pronto! Sistema zerado."); setTimeout(() => window.PrimeiroUso && window.PrimeiroUso.abrir(), 400); }
     }),
-    "carregar-demo": () => UI.confirmar({
-      titulo: "Carregar dados de exemplo", texto: "Os dados de exemplo SUBSTITUEM todos os dados atuais deste navegador. Exporte um backup antes se quiser guardar o que já registrou.",
-      rotulo: "Carregar exemplo", aoConfirmar: () => { DADOS = A.carregarExemplo(); ir("dashboard"); UI.toast("Dados de exemplo carregados."); }
-    })
+    "carregar-demo": () => {
+      const carregar = () => { DADOS = A.carregarExemplo(); ir("dashboard"); UI.toast("Estes são dados de exemplo."); };
+      if (!(window.Backup && window.Backup.temDados(DADOS))) { carregar(); return; }
+      UI.confirmar({ titulo: "Trocar os seus dados pelo exemplo?", texto: "Os seus registros saem deste aparelho para dar lugar ao exemplo. O app guarda uma cópia antes (Ajustes, Backup), mas faça um backup se quiser garantir.", rotulo: "Carregar exemplo",
+        aoConfirmar: carregar }); // quem guarda a cópia é backup.js, que embrulha A.carregarExemplo
+    }
   });
 
-  function iniciarRelogio() {
-    const rel = document.getElementById("relogioTopbar"), dat = document.getElementById("dataTopbar");
-    let diaAnterior = N.hoje(0);
-    const tick = () => {
-      const d = new Date();
-      rel.textContent = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      dat.textContent = d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "");
-      // virou o dia com o app aberto: redesenha (o "hoje" mudou)
-      if (N.hoje(0) !== diaAnterior) { diaAnterior = N.hoje(0); if (!UI.modalAberto()) renderizar(); }
+  // app aberto na virada do dia: o "hoje" mudou, então recalcula e redesenha
+  function vigiarDia() {
+    let dia = N.hoje(0), hora = new Date().getHours();
+    const ver = () => {
+      const novoDia = N.hoje(0) !== dia, novaHora = new Date().getHours() !== hora;
+      if (!novoDia && !novaHora) return;
+      if (UI.modalAberto()) return; // espera a pessoa terminar o que está fazendo
+      dia = N.hoje(0); hora = new Date().getHours();
+      if (novoDia && window.Compras) window.Compras.sincronizarAutomaticos(DADOS);
+      if (novoDia) fecharTreinos();
+      renderizar();
+      if (novoDia) POS_SALVAR.forEach((fn) => { try { fn(DADOS, true); } catch (e) { console.error(e); } });
     };
-    tick();
-    setInterval(tick, 15000);
+    setInterval(ver, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) ver(); });
+  }
+  // treino de outro dia que ficou aberto, com exercícios marcados: conta como feito
+  function fecharTreinos() {
+    const l = window.Fitness ? window.Fitness.fecharAbertos(DADOS) : [];
+    if (!l.length) return;
+    A.salvarDados(DADOS, true);
+    const t = l[l.length - 1], p = window.Fitness.progressoTreino(DADOS, t.id);
+    if (t.data === N.hoje(-1)) setTimeout(() => UI.toast(`O treino de ontem ficou aberto. Guardei com ${p.feitos} ${UI.plural(p.feitos, "exercício feito", "exercícios feitos")}.`), 900);
   }
   function atualizarRodape() {
     const el = document.getElementById("rodapeAtualizado");
     if (el) el.textContent = DADOS.atualizadoEm ? "Atualizado " + new Date(DADOS.atualizadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Sem alterações ainda";
     const v = document.getElementById("rodapeVersao");
-    if (v) v.textContent = "Meu Controle v" + VERSAO_APP;
-  }
-  // a navegação agora é uma barra lateral (computador/iPad) ou uma barra
-  // de abas embaixo (celular) — não precisa mais compactar as guias
-  function ajustarBarraGuias() {
-    const sb = document.getElementById("sidebar");
-    if (sb) sb.removeAttribute("data-compacta");
+    if (v) v.textContent = "Versão " + VERSAO_APP;
   }
 
-  // menu "Mais" da barra de abas (seções que não cabem nas 4 abas)
-  const SECOES_MAIS = ["bemestar", "compras", "metas", "relatorios", "configuracoes"];
+  // folha "Mais" (celular): todas as telas
   function abrirMais() {
+    if (window.Areas) window.Areas.preencherMais(DADOS);
     document.body.classList.add("mais-aberto");
     const b = document.querySelector("#tabBar [data-mais]");
     if (b) b.setAttribute("aria-expanded", "true");
@@ -316,24 +324,33 @@
     if (b) b.setAttribute("aria-expanded", "false");
   }
   function ligarTabBar() {
-    const tab = document.getElementById("tabBar"), sheet = document.getElementById("maisSheet"), scrim = document.getElementById("maisScrim");
-    if (!tab) return;
+    const tab = document.getElementById("tabBar"), sheet = document.getElementById("maisSheet");
     tab.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.hasAttribute("data-mais")) { document.body.classList.contains("mais-aberto") ? fecharMais() : abrirMais(); return; }
+      if (b.hasAttribute("data-mais")) { if (document.body.classList.contains("mais-aberto")) fecharMais(); else abrirMais(); return; }
       if (b.dataset.secao) ir(b.dataset.secao);
     });
-    if (sheet) sheet.addEventListener("click", (e) => { const b = e.target.closest("button[data-secao]"); if (b) ir(b.dataset.secao); });
-    if (scrim) scrim.addEventListener("click", fecharMais);
+    sheet.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.secao && !b.dataset.acao) ir(b.dataset.secao); else fecharMais(); });
+    document.getElementById("maisScrim").addEventListener("click", fecharMais);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharMais(); });
+    // ícones fixos do topo
+    const ic = { btnVoltar: "voltar", btnAjudaTela: "ajuda", btnBuscaTopo: "buscar", fab: "mais" };
+    Object.keys(ic).forEach((id) => { const el = document.getElementById(id); if (el) el.insertAdjacentHTML("afterbegin", UI.svg(ic[id])); });
+    document.getElementById("btnNotificacoes").insertAdjacentHTML("afterbegin", UI.svg("sino"));
+    document.getElementById("btnVoltar").addEventListener("click", (e) => { const alvo = e.currentTarget.dataset.alvo; if (alvo) ir(alvo); });
+    document.getElementById("btnRegistrarLateral").innerHTML = `${UI.svg("mais")}Registrar<kbd>N</kbd>`;
+    document.getElementById("btnAjudaLateral").innerHTML = `${UI.svg("ajuda")}<span>Ajuda</span>`;
+    // a faixa do topo só ganha fundo quando a tela rola
+    const rolou = () => document.documentElement.classList.toggle("rolou", (window.scrollY || 0) > 6);
+    window.addEventListener("scroll", rolou, { passive: true }); rolou();
   }
 
   // dicas (tooltips): posicionadas no body para não serem cortadas pelos cards
   function ligarDicas() {
     const tip = document.createElement("div");
     tip.className = "tooltip";
-    tip.setAttribute("role", "tooltip");
+    tip.setAttribute("aria-hidden", "true"); // o texto da dica já está no botão que a abre
     document.body.appendChild(tip);
     let atual = null;
     const mostrar = (el) => {
@@ -383,7 +400,7 @@
       ind.classList.toggle("pronto", d >= LIMITE);
     };
     document.addEventListener("touchstart", (e) => {
-      if (atualizando || e.touches.length !== 1 || UI.modalAberto() || document.body.classList.contains("fab-aberto") || !noTopo() || roladoPorDentro(e.target)) { y0 = null; return; }
+      if (atualizando || e.touches.length !== 1 || UI.modalAberto() || document.body.classList.contains("mais-aberto") || !noTopo() || roladoPorDentro(e.target)) { y0 = null; return; }
       y0 = e.touches[0].clientY; dist = 0;
     }, { passive: true });
     document.addEventListener("touchmove", (e) => {
@@ -413,6 +430,7 @@
     DADOS = A.carregarDados();
     // a integração roda uma vez ao abrir (o "hoje" pode ter mudado desde a última vez)
     if (window.Compras) { window.Compras.sincronizarAutomaticos(DADOS); A.salvarDados(DADOS, true, true); }
+    fecharTreinos();
     document.getElementById("navPrincipal").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-secao]");
       if (b) ir(b.dataset.secao);
@@ -422,20 +440,14 @@
       const arq = e.target.files[0];
       if (!arq) return;
       e.target.value = "";
-      UI.confirmar({
-        titulo: "Restaurar backup", texto: "Restaurar este backup SUBSTITUI todos os dados atuais deste navegador. Continuar?", rotulo: "Restaurar",
-        aoConfirmar: () => A.importarDados(arq).then((d) => { DADOS = d; renderizar(); UI.toast("Backup restaurado."); }).catch((err) => UI.toast(err.message))
-      });
+      A.lerBackup(arq).then((obj) => window.Backup.confirmarRestauracao(obj)).catch((err) => UI.toast(err.message));
     });
     ligarDelegacao();
     ligarTabBar();
     ligarNotificacoes();
     ligarDicas();
     ligarPuxarParaAtualizar();
-    montarFab();
-    iniciarRelogio();
-    ajustarBarraGuias();
-    window.addEventListener("resize", ajustarBarraGuias);
+    vigiarDia();
     const seguirHash = () => { if (UI.modalAberto()) return; const h = lerHash(); if (h && (h.secao !== ROTA.secao || h.param !== ROTA.param)) ir(h.secao, h.param, { substituir: true }); };
     window.addEventListener("hashchange", seguirHash);
     window.addEventListener("popstate", () => setTimeout(seguirHash, 0));
@@ -444,11 +456,8 @@
     const inicial = !temHash && window.Navegacao ? window.Navegacao.telaInicial(DADOS) : null;
     if (inicial) ir(inicial.secao, inicial.param); else ir(temHash ? h.secao : "dashboard", h && h.param);
     POS_SALVAR.forEach((fn) => { try { fn(DADOS, true); } catch (e) { console.error(e); } });
-    // a página pode ficar aberta de um dia para o outro: redesenha quando o dia muda
-    let diaAberto = N.hoje(0);
-    setInterval(() => { if (N.hoje(0) !== diaAberto) { diaAberto = N.hoje(0); renderizar(); POS_SALVAR.forEach((fn) => { try { fn(DADOS, true); } catch (e) { console.error(e); } }); } }, 60000);
   }
 
-  window.App = { acionar, VERSAO_APP, MENU, RAPIDO, estado, dados, salvar, comDesfazer, substituirDados, ir, rota, renderizar, registrarPagina, registrarAcoes, registrarMudancas, aoSalvar, aoRenderizar, fecharFab };
+  window.App = { acionar, mudar, VERSAO_APP, MENU, RAPIDO, estado, dados, salvar, comDesfazer, substituirDados, ir, rota, renderizar, registrarPagina, registrarAcoes, registrarMudancas, aoSalvar, aoRenderizar, abrirMais, fecharMais };
   document.addEventListener("DOMContentLoaded", iniciar);
 })();

@@ -44,11 +44,62 @@
     }, dados);
   }
 
+  // ---------------------------------------------------------------------
+  // medidas de casa: quantos g (ou ml) tem 1 colher, 1 fatia, 1 unidade
+  // deste alimento. Vêm do cadastro (a.medidas) ou da tabela TACO.
+  // ---------------------------------------------------------------------
+  function medidasDe(a) { return global.Taco ? global.Taco.medidasDe(a) : (a && a.medidas) || {}; }
+  // quanto vale 1 <un> em g (ou ml) para este alimento; null se não dá para saber
+  function pesoDa(a, un) {
+    const fam = N.familia(un);
+    if (fam === "massa") return N.converter(1, un, "g");
+    if (fam === "volume") return N.converter(1, un, "ml");
+    const m = medidasDe(a);
+    if (un === "dz") return N.temValor(m.un) ? Number(m.un) * 12 : null;
+    return N.temValor(m[un]) ? Number(m[un]) : null;
+  }
+  // como Nucleo.converter, mas entende medidas de casa ("2 colheres" → 50 g)
+  function converter(a, qtd, de, para) {
+    const direto = N.converter(qtd, de, para);
+    if (direto != null || !a || qtd == null) return direto;
+    const medida = (u) => N.familia(u) === "massa" || N.familia(u) === "volume";
+    if (medida(de) && medida(para)) return null; // g ↔ ml dependeria da densidade
+    const x = pesoDa(a, de), y = pesoDa(a, para);
+    return x && y ? (Number(qtd) * x) / y : null;
+  }
+  // unidades que fazem sentido para o alimento: [{ v, r }], com o peso ao lado
+  function unidadesDe(a, atual) {
+    const base = a ? a.unidade : "g", fam = N.familia(base), out = [], ja = {};
+    const add = (v, r) => { if (v && !ja[v]) { ja[v] = true; out.push({ v, r: r || N.nomeUnidade(v) }); } };
+    add(base);
+    const m = a ? medidasDe(a) : {}, un = fam === "volume" ? "ml" : "g";
+    if (!a) ["ml", "un", "fatia", "colher", "xícara", "porção"].forEach((u) => add(u));
+    Object.keys(m).forEach((k) => { if (N.temValor(m[k]) && (fam === "massa" || fam === "volume" || N.temValor(m[base]))) add(k, `${k === "un" ? "unidade" : N.nomeUnidade(k)} (${UI_NUM(m[k])} ${un})`); });
+    if (fam === "massa") add("kg"); if (fam === "volume") add("L"); if (fam === "contagem") { add("dz", "dúzia"); if (N.temValor(m.un)) add("g"); }
+    if (atual) add(atual);
+    return out;
+  }
+  // porção razoável de um alimento que a pessoa nunca registrou
+  function porcaoSugerida(a) {
+    if (a.unidade !== "g" && a.unidade !== "ml") return { quantidade: a.porcao || 1, unidade: a.unidade };
+    const m = medidasDe(a), tem = (u) => N.temValor(m[u]), um = (u) => ({ quantidade: 1, unidade: u }), kcal = (Number(a.kcal) || 0) / (Number(a.porcao) || 100) * 100;
+    const inteiro = ["bife", "filé", "un", "fatia", "pedaço", "barra", "pacote", "bola", "dose"].find(tem);
+    if (inteiro) return um(inteiro);
+    if (kcal >= 350) { // muito calórico: porções pequenas
+      if (tem("punhado")) return um("punhado");
+      if (tem("colherc") && (kcal >= 650 || /a[cç][uú]car|manteiga|margarina|maionese/i.test(a.nome))) return um("colherc");
+      if (tem("colher")) return { quantidade: m.colher <= 13 ? 2 : 1, unidade: "colher" };
+    }
+    const servida = ["concha", "escumadeira", "pegador", "copo", "taça", "xícara", "pote", "lata", "polpa", "prato", "punhado"].find(tem);
+    return servida ? um(servida) : tem("colher") ? { quantidade: 2, unidade: "colher" } : { quantidade: a.porcao || 100, unidade: a.unidade };
+  }
+  const UI_NUM = (v) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
   // nutrição de uma quantidade de um alimento → {kcal, proteina, …, incompleto}
   function nutricaoDe(a, qtd, un) {
     const r = { kcal: 0, proteina: 0, carbo: 0, gordura: 0, fibra: 0, incompleto: false };
     if (!a) { r.incompleto = true; return r; }
-    const q = N.converter(qtd, un || a.unidade, a.unidade);
+    const q = converter(a, qtd, un || a.unidade, a.unidade);
     if (q == null || !a.porcao) { r.incompleto = true; return r; }
     const f = q / Number(a.porcao);
     CHAVES.forEach((k) => {
@@ -65,7 +116,7 @@
   // custo de uma quantidade, a partir do preço cadastrado (null se não der)
   function custoDe(a, qtd, un) {
     if (!a || !N.temValor(a.preco) || !a.precoQtd) return null;
-    const q = N.converter(qtd, un || a.unidade, a.precoUnidade);
+    const q = converter(a, qtd, un || a.unidade, a.precoUnidade);
     if (q == null) return null;
     return (q / Number(a.precoQtd)) * Number(a.preco);
   }
@@ -219,7 +270,7 @@
       itensDe(d, r.id).forEach((i) => {
         const a = alimento(d, i.alimentoId);
         if (!a) return;
-        const q = N.converter(i.quantidade, i.unidade || a.unidade, a.unidade);
+        const q = converter(a, i.quantidade, i.unidade || a.unidade, a.unidade);
         if (q == null) return;
         mapa[a.id] = (mapa[a.id] || 0) + q;
       });
@@ -257,7 +308,7 @@
   global.Alimentacao = {
     CHAVES,
     alimento, alimentoPorNome, alimentosOrdenados, emojiAlimento, temNutricao, novoAlimento,
-    nutricaoDe, somarNutricao, custoDe,
+    nutricaoDe, somarNutricao, custoDe, medidasDe, converter, unidadesDe, porcaoSugerida,
     refeicao, itensDe, nutricaoItem, nutricaoRefeicao, custoRefeicao, refeicoesNoDia, refeicoesNoPeriodo, refeicaoDoTipo,
     consumoDoDia, planejadoDoDia, diasComRegistro, mediaNutriente,
     aguaDoDia, diasComAgua,

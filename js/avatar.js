@@ -315,7 +315,7 @@
     return `<div class="av-topo" ${bg}><div class="av-topo-fundo"></div>
       <span class="avatar gigante" style="--av:${corHex(est.cor)}">${conteudo}</span>
       <b class="av-nome-pessoa">${esc(est.nome || "Você")}</b>
-      ${ehAnime(it) ? `<small class="av-credito">${esc(it.nome)} · ${site(it)}${it.link ? ` · <a href="${esc(it.link)}" target="_blank" rel="noopener">fonte</a>` : ""}</small>` : ""}
+      ${ehAnime(it) ? `<small class="av-credito">${esc(it.nome)}, do ${it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${site(it)}</a>` : site(it)}</small>` : ""}
     </div>`;
   }
   function linhaHTML(chave) {
@@ -327,14 +327,14 @@
   }
   function fotoHTML() {
     const f = est.escolha && est.escolha.fonte === "foto" ? est.escolha : est.original && est.original.fonte === "foto" ? est.original : null;
-    return `<div class="av-grade av-grade-foto"><label class="av-op av-enviar-op"><input type="file" accept="image/*" id="avArquivo" hidden><span class="av-img av-enviar"><span>📷</span><small>Escolher foto</small></span></label>
+    return `<div class="av-grade av-grade-foto"><label class="av-op av-enviar-op"><input type="file" accept="image/*" id="avArquivo" hidden><span class="av-img av-enviar">${UI.svg("camera")}<small>Escolher foto</small></span></label>
       ${f ? circulo(f, "foto", 0) : ""}</div>`;
   }
   function corpoHTML() {
     const P = global.Personalizar;
     let html = `<section class="av-secao"><h3>Sua foto</h3><div id="avFoto">${fotoHTML()}</div></section>`;
     html += `<section class="av-secao"><h3>Buscar</h3>
-      <div class="av-busca">${UI.svg("buscar")}<input id="avBusca" type="search" value="${esc(est.busca)}" placeholder="Personagem ou anime — ex.: Luffy, Frieren, Naruto" autocomplete="off" enterkeyhint="search"></div>
+      <div class="av-busca">${UI.svg("buscar")}<input id="avBusca" type="search" value="${esc(est.busca)}" placeholder="Luffy, Frieren, Naruto…" autocomplete="off" enterkeyhint="search"></div>
       <div id="avResultados">${resultadosHTML()}</div></section>`;
     html += `<section class="av-secao av-linha" data-linha="top"><h3>Mais populares</h3><div class="av-linha-corpo">${linhaHTML("top")}</div></section>`;
     html += listaSeries().map((s) => `<section class="av-secao av-linha" data-linha="s:${s[0]}"><h3>${esc(s[1])}</h3><div class="av-linha-corpo">${linhaHTML("s:" + s[0])}</div></section>`).join("");
@@ -344,7 +344,7 @@
       <h3 class="av-sub">Cor de fundo</h3>
       <div class="ap-cores" id="avCores">${coresHTML()}</div>
     </section>
-    <p class="av-rodape">${navigator.onLine ? "" : "📴 Sem internet: os personagens aparecem quando o aparelho estiver conectado. "}Personagens: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> e <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a>. A imagem escolhida fica guardada só neste aparelho.</p>`;
+    <p class="av-rodape">${navigator.onLine ? "" : "Sem internet: os personagens aparecem quando o aparelho estiver conectado. "}Personagens: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> e <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a>. A imagem escolhida fica guardada só neste aparelho.</p>`;
     return html;
   }
   function coresHTML() { return global.Personalizar.CORES.map((c) => `<button class="ap-cor${est.cor === c.k ? " ativo" : ""}" data-acao="av-cor" data-k="${c.k}" style="--c:${c.c}" aria-label="${c.r}"></button>`).join(""); }
@@ -374,7 +374,7 @@
     const barra = el.querySelector(".av-confirmar");
     const it = est.escolha;
     barra.classList.toggle("on", m);
-    barra.querySelector(".av-confirmar-txt").innerHTML = m ? `<b>${esc(ehAnime(it) ? it.nome : it && it.fonte === "foto" ? "Sua foto" : it && it.emoji ? "Emoji " + it.emoji : "Inicial do nome")}</b><small>toque em Usar para salvar</small>` : "";
+    barra.querySelector(".av-confirmar-txt").innerHTML = m ? `<b>${esc(ehAnime(it) ? it.nome : it && it.fonte === "foto" ? "Sua foto" : it && it.emoji ? "Emoji " + it.emoji : "Inicial do nome")}</b><small>Toque em Usar para salvar.</small>` : "";
     barra.querySelector(".av-confirmar-img").innerHTML = el.querySelector(".av-topo .avatar").outerHTML.replace("gigante", "");
   }
   function desenharLinha(chave) {

@@ -14,6 +14,10 @@
  *
  * Tudo que pode ser calculado é calculado (horas de sono a partir de
  * "dormi/acordei", sequências, adesão, dias de estoque…).
+ *
+ * Mudar o horário de um remédio, a meta de um hábito ou pausar qualquer um
+ * deles vale daqui para a frente: a regra antiga fica em "historico", com
+ * a data até quando valeu, e os dias passados continuam calculados por ela.
  * -----------------------------------------------------------------------
  */
 (function (global) {
@@ -38,6 +42,7 @@
     { v: 1, e: "😫", r: "Péssimo" }, { v: 2, e: "😪", r: "Ruim" }, { v: 3, e: "😐", r: "Regular" },
     { v: 4, e: "😊", r: "Bom" }, { v: 5, e: "😴", r: "Excelente" }
   ];
+  const SINTOMAS = ["Dor de cabeça", "Dor muscular", "Cólica", "Gripe ou resfriado", "Alergia", "Enjoo", "Azia", "Ansiedade", "Insônia", "Cansaço", "Inchaço", "Menstruação"];
   const ESCALAS = { humor: HUMOR, energia: ENERGIA, estresse: ESTRESSE, sonoQualidade: QUALIDADE };
   const ROTULO_CHAVE = { sono: "Sono", sonoQualidade: "Qualidade do sono", humor: "Humor", energia: "Energia", estresse: "Estresse", passos: "Passos", minutosAtivos: "Minutos ativos" };
 
@@ -50,10 +55,40 @@
     return m ? Number(m.valorAlvo) : null;
   }
 
+  // ---------------------------------------------------------------------
+  // versões: como o cadastro era num dia
+  // ---------------------------------------------------------------------
+  const CAMPOS_REMEDIO = ["horarios", "frequencia", "dias", "intervaloDias", "inicio", "fim", "ativo"];
+  const CAMPOS_HABITO = ["tipo", "meta", "dias", "duracao", "inicio", "ativo"];
+  function versaoEm(x, data) {
+    const h = x.historico;
+    if (h) for (let i = 0; i < h.length; i++) if (data <= h[i].ate) return h[i];
+    return x;
+  }
+  // chamada depois de alterar um cadastro: "antes" é uma cópia de como ele era
+  function guardarVersao(x, antes, campos) {
+    if (!campos.some((c) => JSON.stringify(antes[c]) !== JSON.stringify(x[c]))) return;
+    const ontem = N.hoje(-1), h = (x.historico || []).slice();
+    const desde = h.length ? N.addDias(h[h.length - 1].ate, 1) : antes.inicio || String(x.criadoEm || "").slice(0, 10);
+    if (desde && desde > ontem) return; // a regra anterior não chegou a valer um dia inteiro
+    const v = { ate: ontem };
+    campos.forEach((c) => { v[c] = antes[c] === undefined ? null : antes[c]; });
+    h.push(v);
+    x.historico = h.slice(-40);
+  }
+
   // =====================================================================
   // CHECK-IN
   // =====================================================================
   function checkin(d, data) { return (N.grupo(d.bemEstar, "data")[data] || [])[0] || null; }
+
+  // junta campos ao check-in do dia (cria se ainda não existe); null apaga o campo
+  function gravarCheckin(d, data, campos) {
+    let r = checkin(d, data);
+    if (!r) { r = { id: N.novoId(), usuarioId: d.usuarios[0].id, data }; d.bemEstar.push(r); }
+    Object.assign(r, campos);
+    return r;
+  }
 
   // horas entre "dormi" e "acordei" (atravessando a meia-noite)
   function horasEntre(dormiu, acordou) {
@@ -102,7 +137,7 @@
     const F = global.Fitness, AL = global.Alimentacao;
     const ini = N.hoje(-60), fim = N.hoje(0);
     const regs = d.bemEstar.filter((r) => N.entre(r.data, ini, fim));
-    const comparar = (rotulo, chave, teste, txtSim, txtNao, icone, minimo) => {
+    const comparar = (rotulo, chave, teste, txtSim, txtNao, ic, minimo) => {
       const a = [], b = [];
       regs.forEach((r) => {
         const v = valorDe(r, chave);
@@ -115,24 +150,24 @@
       const ma = N.media(a, (x) => x), mb = N.media(b, (x) => x);
       const dif = ma - mb;
       if (Math.abs(dif) < 0.3) return;
-      out.push({ icone, chave, dif, ma, mb, na: a.length, nb: b.length,
-        texto: `${rotulo} ${chave === "energia" ? "média" : "médio"} ${dif > 0 ? "maior" : "menor"} ${txtSim} (${N.arred(ma, 1).toLocaleString("pt-BR")} × ${N.arred(mb, 1).toLocaleString("pt-BR")} ${txtNao}).`,
+      out.push({ ic, chave, dif, ma, mb, na: a.length, nb: b.length,
+        texto: `${rotulo} ${chave === "energia" ? "média" : "médio"} ${dif > 0 ? "maior" : "menor"} ${txtSim} (${N.arred(ma, 1).toLocaleString("pt-BR")}, contra ${N.arred(mb, 1).toLocaleString("pt-BR")} ${txtNao}).`,
         bom: chave === "estresse" ? dif < 0 : dif > 0 });
     };
     const alvoSono = metaDe(d, "sono") || 7;
-    comparar("Energia", "energia", (r) => { const h = horasSono(r); return h == null ? null : h >= alvoSono; }, `nas manhãs depois de dormir ${N.arred(alvoSono, 1).toLocaleString("pt-BR")} h ou mais`, "nas outras", "😴");
-    comparar("Humor", "humor", (r) => { const h = horasSono(r); return h == null ? null : h >= alvoSono; }, `nos dias depois de dormir ${N.arred(alvoSono, 1).toLocaleString("pt-BR")} h ou mais`, "nos outros", "😴");
+    comparar("Energia", "energia", (r) => { const h = horasSono(r); return h == null ? null : h >= alvoSono; }, `nas manhãs depois de dormir ${N.arred(alvoSono, 1).toLocaleString("pt-BR")} h ou mais`, "nas outras", "sono");
+    comparar("Humor", "humor", (r) => { const h = horasSono(r); return h == null ? null : h >= alvoSono; }, `nos dias depois de dormir ${N.arred(alvoSono, 1).toLocaleString("pt-BR")} h ou mais`, "nos outros", "sono");
     if (F) {
-      comparar("Humor", "humor", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "🏋️");
-      comparar("Energia", "energia", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "🏋️");
-      comparar("Estresse", "estresse", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "🏋️");
+      comparar("Humor", "humor", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "academia");
+      comparar("Energia", "energia", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "academia");
+      comparar("Estresse", "estresse", (r) => { const s = F.situacaoDoDia(d, r.data); return s.realizado ? true : s.previsto || s.descanso ? false : null; }, "nos dias com treino", "sem treino", "academia");
     }
     if (AL) {
       const metaAgua = AL.metaDiaria(d, "agua");
-      if (metaAgua) comparar("Energia", "energia", (r) => { const a = AL.aguaDoDia(d, r.data); return a ? a >= metaAgua : null; }, "nos dias em que bateu a meta de água", "nos outros", "💧");
+      if (metaAgua) comparar("Energia", "energia", (r) => { const a = AL.aguaDoDia(d, r.data); return a ? a >= metaAgua : null; }, "nos dias em que bateu a meta de água", "nos outros", "agua");
     }
     const metaPassos = metaDe(d, "passos") || 8000;
-    comparar("Humor", "humor", (r) => N.temValor(r.passos) ? Number(r.passos) >= metaPassos : null, `nos dias com ${Number(metaPassos).toLocaleString("pt-BR")} passos ou mais`, "nos outros", "👟");
+    comparar("Humor", "humor", (r) => N.temValor(r.passos) ? Number(r.passos) >= metaPassos : null, `nos dias com ${Number(metaPassos).toLocaleString("pt-BR")} passos ou mais`, "nos outros", "passos");
     return out.sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif));
   }
 
@@ -155,12 +190,12 @@
   ];
 
   function habito(d, id) { return d.habitos.find((h) => h.id === id) || null; }
-  function habitosAtivos(d) {
-    return d.habitos.filter((h) => h.ativo !== false)
-      .sort((a, b) => (a.horario || "99").localeCompare(b.horario || "99") || (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome));
-  }
+  function ordemHabito(a, b) { return (a.horario || "99").localeCompare(b.horario || "99") || (a.ordem || 0) - (b.ordem || 0) || a.nome.localeCompare(b.nome); }
+  function habitosAtivos(d) { return d.habitos.filter((h) => h.ativo !== false).sort(ordemHabito); }
   function fimDesafio(h) { return h.duracao && h.inicio ? N.addDias(h.inicio, Number(h.duracao) - 1) : null; }
-  function previstoNoDia(h, data) {
+  function previstoNoDia(hb, data) {
+    const h = versaoEm(hb, data);
+    if (h.ativo === false) return false;
     if (h.inicio && data < h.inicio) return false;
     const fim = fimDesafio(h);
     if (fim && data > fim) return false;
@@ -168,6 +203,12 @@
     return dias.indexOf(N.diaSemana(data)) !== -1;
   }
   function registro(d, hid, data) { return (N.grupo(d.habitoRegistros, "habitoId", "data")[hid + "|" + data] || [])[0] || null; }
+  function gravarHabito(d, h, data, valor) {
+    const r = registro(d, h.id, data);
+    if (!valor) { if (r) d.habitoRegistros = d.habitoRegistros.filter((x) => x !== r); }
+    else if (r) r.valor = valor;
+    else d.habitoRegistros.push({ id: N.novoId(), habitoId: h.id, data, valor });
+  }
   // hábitos ligados a outras áreas contam sozinhos (água, passos)
   function valorNoDia(d, h, data) {
     if (h.agua && global.Alimentacao) return global.Alimentacao.aguaDoDia(d, data);
@@ -177,19 +218,22 @@
   }
   function automatico(h) { return !!(h.agua || h.passos); }
   function cumpridoNoDia(d, h, data) {
-    const v = valorNoDia(d, h, data);
-    return h.tipo === "quantidade" ? v >= (Number(h.meta) || 1) : v > 0;
+    const v = valorNoDia(d, h, data), x = versaoEm(h, data);
+    return x.tipo === "quantidade" ? v >= (Number(x.meta) || 1) : v > 0;
   }
   function progressoNoDia(d, h, data) {
-    const v = valorNoDia(d, h, data);
-    if (h.tipo !== "quantidade") return v > 0 ? 1 : 0;
-    return N.limitar(v / (Number(h.meta) || 1), 0, 1);
+    const v = valorNoDia(d, h, data), x = versaoEm(h, data);
+    if (x.tipo !== "quantidade") return v > 0 ? 1 : 0;
+    return N.limitar(v / (Number(x.meta) || 1), 0, 1);
   }
-  function inicioHabito(h) { return h.inicio || (h.criadoEm ? String(h.criadoEm).slice(0, 10) : N.hoje(0)); }
+  function inicioHabito(h) {
+    const v = (h.historico || [])[0], i = v && v.inicio && h.inicio && v.inicio < h.inicio ? v.inicio : h.inicio;
+    return i || (h.criadoEm ? String(h.criadoEm).slice(0, 10) : N.hoje(0));
+  }
 
   // dias seguidos cumprindo (só conta os dias em que o hábito estava previsto;
   // hoje, se ainda não feito, não quebra a sequência)
-  function sequencia(d, h) { return N.memo(d, "BE.seq:" + h.id + ":" + (h.inicio || "") + (h.dias || []).join(""), () => calcularSequencia(d, h)); }
+  function sequencia(d, h) { return N.memo(d, "BE.seq:" + h.id, () => calcularSequencia(d, h)); }
   function calcularSequencia(d, h) {
     const hj = N.hoje(0), ini = inicioHabito(h);
     let atual = 0, melhor = 0, corrente = 0, quebrouAtual = false;
@@ -224,7 +268,7 @@
   }
   function desafio(d, h) {
     if (!h.duracao) return null;
-    const ini = inicioHabito(h), fim = fimDesafio(h), hj = N.hoje(0);
+    const ini = h.inicio || inicioHabito(h), fim = fimDesafio(h), hj = N.hoje(0);
     const previstos = N.intervalo(ini, fim).filter((x) => previstoNoDia(h, x));
     const cumpridos = previstos.filter((x) => x <= hj && cumpridoNoDia(d, h, x)).length;
     const perdidos = previstos.filter((x) => x < hj && !cumpridoNoDia(d, h, x)).length;
@@ -232,7 +276,10 @@
     const estado = hj > fim ? (cumpridos === previstos.length ? "concluido" : "encerrado") : cumpridos === previstos.length ? "concluido" : "ativo";
     return { ini, fim, total: previstos.length, cumpridos, perdidos, restantes, estado, dia: Math.min(N.diasEntre(ini, hj) + 1, Number(h.duracao)), pct: previstos.length ? (cumpridos / previstos.length) * 100 : 0 };
   }
-  function habitosDoDia(d, data) { return habitosAtivos(d).filter((h) => previstoNoDia(h, data)); }
+  // num dia passado entram também os que hoje estão pausados mas valiam naquele dia
+  function habitosDoDia(d, data) {
+    return (data < N.hoje(0) ? d.habitos.slice().sort(ordemHabito) : habitosAtivos(d)).filter((h) => previstoNoDia(h, data));
+  }
 
   // =====================================================================
   // REMÉDIOS
@@ -253,7 +300,8 @@
     return d.remedios.filter((r) => r.ativo !== false && (!r.inicio || r.inicio <= data) && (!r.fim || r.fim >= data))
       .sort((a, b) => ((a.horarios || [])[0] || "99").localeCompare((b.horarios || [])[0] || "99") || a.nome.localeCompare(b.nome));
   }
-  function previstoRemedio(r, data) {
+  function previstoRemedio(rem, data) {
+    const r = versaoEm(rem, data);
     if (r.ativo === false) return false;
     if (r.inicio && data < r.inicio) return false;
     if (r.fim && data > r.fim) return false;
@@ -266,17 +314,34 @@
     return dias.indexOf(N.diaSemana(data)) !== -1;
   }
   function dose(d, rid, data, horario) { return (N.grupo(d.doses, "remedioId", "data", "horario")[rid + "|" + data + "|" + horario] || [])[0] || null; }
+  // marca (ou desmarca) uma dose e acerta o que há em casa
+  function gravarDose(d, r, data, horario, status, o) {
+    o = o || {};
+    let x = dose(d, r.id, data, horario);
+    const antes = x ? x.status : "Pendente", hora = o.hora || N.horaAgora(), porDose = Number(r.porDose) || 1;
+    if (status === "Pendente") { if (x) d.doses = d.doses.filter((y) => y !== x); }
+    else if (x) { x.status = status; x.hora = hora; }
+    else d.doses.push(x = { id: N.novoId(), remedioId: r.id, data, horario, status, hora, extra: !!o.extra });
+    if (N.temValor(r.estoque)) {
+      if (antes !== "Tomado" && status === "Tomado") r.estoque = Math.max(0, Number(r.estoque) - porDose);
+      if (antes === "Tomado" && status !== "Tomado") r.estoque = Number(r.estoque) + porDose;
+    }
+  }
   function dosesDoDia(d, data) {
     const out = [];
+    const vistas = new Set();
     d.remedios.forEach((r) => {
       if (!previstoRemedio(r, data)) return;
-      (r.horarios && r.horarios.length ? r.horarios : ["08:00"]).forEach((h) => {
+      const v = versaoEm(r, data);
+      (v.horarios && v.horarios.length ? v.horarios : ["08:00"]).forEach((h) => {
         const x = dose(d, r.id, data, h);
+        if (x) vistas.add(x);
         out.push({ remedio: r, horario: h, dose: x, status: x ? x.status : "Pendente" });
       });
     });
-    // doses extras (sob demanda) registradas no dia
-    (N.grupo(d.doses, "data")[data] || []).filter((x) => x.extra).forEach((x) => {
+    // doses extras (sob demanda) e as registradas num horário que não existe mais
+    (N.grupo(d.doses, "data")[data] || []).forEach((x) => {
+      if (vistas.has(x)) return;
       const r = remedio(d, x.remedioId);
       if (r) out.push({ remedio: r, horario: x.horario, dose: x, status: x.status, extra: true });
     });
@@ -307,6 +372,15 @@
       });
     });
     return { previstas: prev, tomadas: ok, pct: prev ? (ok / prev) * 100 : null };
+  }
+  // o horário mudou: as doses já marcadas hoje acompanham o horário novo da mesma posição
+  function remarcarDosesDeHoje(d, r, antigos) {
+    const novos = r.horarios || [], hj = N.hoje(0);
+    if ((antigos || []).length !== novos.length) return;
+    (N.grupo(d.doses, "data")[hj] || []).filter((x) => x.remedioId === r.id && !x.extra && novos.indexOf(x.horario) === -1).forEach((x) => {
+      const i = antigos.indexOf(x.horario);
+      if (i !== -1) x.horario = novos[i];
+    });
   }
   // minutos de atraso de uma dose pendente de hoje (negativo = ainda não chegou)
   function atrasoMin(horario) {
@@ -341,10 +415,11 @@
   }
 
   global.BemEstar = {
-    HUMOR, ENERGIA, ESTRESSE, QUALIDADE, ESCALAS, ROTULO_CHAVE, nivel, emoji, metaDe,
-    checkin, horasEntre, horasSono, valorDe, doDia, serie, media, diasComCheckin, debitoSono, relacoes,
-    CORES_HABITO, MODELOS, habito, habitosAtivos, habitosDoDia, previstoNoDia, registro, valorNoDia, automatico, cumpridoNoDia, progressoNoDia, sequencia, taxa, desafio, fimDesafio, inicioHabito,
-    TIPOS_REMEDIO, EMOJI_REMEDIO, UNIDADES_DOSE, unidade, remedio, remediosAtivos, previstoRemedio, dose, dosesDoDia, dosesPorDia, estoque, adesao, atrasoMin,
+    CAMPOS_REMEDIO, CAMPOS_HABITO, versaoEm, guardarVersao, remarcarDosesDeHoje,
+    HUMOR, ENERGIA, ESTRESSE, QUALIDADE, SINTOMAS, ESCALAS, ROTULO_CHAVE, nivel, emoji, metaDe,
+    checkin, gravarCheckin, horasEntre, horasSono, valorDe, doDia, serie, media, diasComCheckin, debitoSono, relacoes,
+    CORES_HABITO, MODELOS, habito, habitosAtivos, habitosDoDia, previstoNoDia, registro, gravarHabito, valorNoDia, automatico, cumpridoNoDia, progressoNoDia, sequencia, taxa, desafio, fimDesafio, inicioHabito,
+    TIPOS_REMEDIO, EMOJI_REMEDIO, UNIDADES_DOSE, unidade, remedio, remediosAtivos, previstoRemedio, dose, gravarDose, dosesDoDia, dosesPorDia, estoque, adesao, atrasoMin,
     PROTOCOLOS, jejumAtivo, horasJejum, jejunsConcluidos, estatJejum, fmtHoras
   };
 })(window);

@@ -1,459 +1,231 @@
 /**
  * formularios-saude.js
  * -----------------------------------------------------------------------
- * Formulários de bem-estar: check-in (sono, humor, energia, estresse,
- * passos), hábitos e desafios, remédios e doses, e jejum.
- * Mesma regra dos outros formulários: lê, valida, altera App.dados() e
- * chama App.salvar(). Nada é obrigatório além do mínimo.
+ * Formulários da tela Saúde: medidas (pressão, glicemia, batimentos,
+ * temperatura e oxigênio), consultas, resultados de exame, vacinas e a
+ * ficha médica. Os remédios ficam em formularios-bem.js.
+ *
+ * Quando uma medida pede ação (pressão muito alta, glicemia baixa…), o que
+ * fazer aparece numa janela que precisa ser lida, não num aviso que some.
  * -----------------------------------------------------------------------
  */
 (function () {
   "use strict";
 
-  const N = window.Nucleo, UI = window.UI, BE = window.BemEstar, App = window.App;
+  const N = window.Nucleo, UI = window.UI, SD = window.Saude, App = window.App;
   const esc = UI.esc;
   const D = () => App.dados();
   const salvar = (msg, o) => App.salvar(msg, Object.assign({ semIntegracao: true }, o || {}));
   const uid = () => D().usuarios[0].id;
-  const DIAS = [1, 2, 3, 4, 5, 6, 7];
-
-  function vibrar() {
-    const ap = D().config.aparencia || {};
-    if (ap.vibrar !== false && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { /* sem suporte */ } }
-  }
-
-  // escala de emojis (1 a 5) — toque de novo para desmarcar
-  function escala(id, lista, atual) {
-    return `<div class="escala" id="${id}" role="radiogroup">${lista.map((x) => `<button type="button" role="radio" aria-checked="${Number(atual) === x.v}" class="${Number(atual) === x.v ? "ativo" : ""}" data-v="${x.v}" title="${esc(x.r)}"><span>${x.e}</span><small>${esc(x.r)}</small></button>`).join("")}</div>`;
-  }
-  function ligarEscalas(m) {
-    m.querySelectorAll(".escala").forEach((g) => g.addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-v]");
-      if (!b) return;
-      const era = b.classList.contains("ativo");
-      g.querySelectorAll("button").forEach((x) => { x.classList.remove("ativo"); x.setAttribute("aria-checked", "false"); });
-      if (!era) { b.classList.add("ativo"); b.setAttribute("aria-checked", "true"); }
-    }));
-  }
-  function lerEscala(m, id) { const b = m.querySelector(`#${id} .ativo`); return b ? Number(b.dataset.v) : null; }
-  function diasChips(id, sel) {
-    return `<div class="chips dias-chips" id="${id}">${DIAS.map((x) => `<label class="chip"><input type="checkbox" value="${x}"${(sel || DIAS).indexOf(x) !== -1 ? " checked" : ""}><span>${N.DIA_CURTO[x]}</span></label>`).join("")}</div>`;
-  }
-  function lerDias(id) { return UI.chips(id).map(Number); }
-  function coresChips(atual) {
-    return `<div class="ap-cores pequenas" id="f_cor">${BE.CORES_HABITO.map((c) => `<button type="button" class="ap-cor${atual === c ? " ativo" : ""}" data-c="${c}" style="--c:${c}" aria-label="Cor"></button>`).join("")}</div>`;
-  }
-  function ligarCores(m) {
-    const g = m.querySelector("#f_cor");
-    if (g) g.addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (!b) return; g.querySelectorAll(".ativo").forEach((x) => x.classList.remove("ativo")); b.classList.add("ativo"); });
-  }
-  function lerCor(m) { const b = m.querySelector("#f_cor .ativo"); return b ? b.dataset.c : null; }
+  const achar = (l, id) => l.find((x) => x.id === id) || null;
+  // a janela é um elemento só, reaproveitado: os ouvintes ficam no miolo, que vai embora ao fechar
+  function abrir(html, opc) { return UI.abrirModal(`<div class="modal-raiz">${html}</div>`, opc).querySelector(".modal-raiz"); }
 
   // =====================================================================
-  // CHECK-IN
+  // MEDIDAS
   // =====================================================================
-  const SINTOMAS = ["Dor de cabeça", "Dor muscular", "Cólica", "Gripe ou resfriado", "Alergia", "Enjoo", "Azia", "Ansiedade", "Insônia", "Cansaço", "Inchaço", "Menstruação"];
-  function checkin(data, foco) {
-    const d = D();
-    data = data || N.hoje(0);
-    const r = BE.checkin(d, data) || {};
-    const h = BE.horasSono(r);
-    const m = UI.abrirModal(`
-      <h3>Check-in</h3>
-      <div class="campo"><label for="f_data">Dia</label><input id="f_data" type="date" value="${esc(data)}" max="${N.hoje(0)}"></div>
-      <div class="ck-bloco" id="ck-sono"><div class="ck-tit">😴 Sono da noite</div>
-        <div class="par3">
-          <div class="campo"><label for="f_dormiu">Dormi às</label><input id="f_dormiu" type="time" value="${esc(r.dormiu || "")}"></div>
-          <div class="campo"><label for="f_acordou">Acordei às</label><input id="f_acordou" type="time" value="${esc(r.acordou || "")}"></div>
-          <div class="campo"><label for="f_horas">Horas ${UI.dica("Calculado pelos horários. Se preferir, digite direto.")}</label><input id="f_horas" type="number" step="0.25" min="0" max="24" value="${N.temValor(r.sonoHoras) ? r.sonoHoras : ""}" placeholder="${h != null ? String(N.arred(h, 2)).replace(".", ",") : "7,5"}"></div>
-        </div>
-        <span class="ck-rot">Qualidade</span>${escala("f_qual", BE.QUALIDADE, r.sonoQualidade)}
-      </div>
-      <div class="ck-bloco" id="ck-humor"><div class="ck-tit">🙂 Como você está</div>
-        <span class="ck-rot">Humor</span>${escala("f_humor", BE.HUMOR, r.humor)}
-        <span class="ck-rot">Energia</span>${escala("f_energia", BE.ENERGIA, r.energia)}
-        <span class="ck-rot">Estresse</span>${escala("f_estresse", BE.ESTRESSE, r.estresse)}
-      </div>
-      <div class="ck-bloco" id="ck-passos"><div class="ck-tit">👟 Atividade</div>
-        <div class="par">
-          <div class="campo"><label for="f_passos">Passos ${UI.dica("Copie do app de saúde do celular ou do relógio.")}</label><input id="f_passos" type="number" min="0" step="100" inputmode="numeric" value="${N.temValor(r.passos) ? r.passos : ""}" placeholder="ex.: 8000"></div>
-          <div class="campo"><label for="f_ativos">Minutos ativos</label><input id="f_ativos" type="number" min="0" step="5" inputmode="numeric" value="${N.temValor(r.minutosAtivos) ? r.minutosAtivos : ""}" placeholder="ex.: 30"></div>
-        </div>
-      </div>
-      <div class="ck-bloco"><div class="ck-tit">🩹 Sintomas <small class="dim">opcional</small></div>${UI.campoChips("f_sint", SINTOMAS, r.sintomas || [])}
-        <div class="campo"><label for="f_obs">Anotações</label><input id="f_obs" value="${esc(r.obs || "")}" placeholder="como foi o dia, o que pode ter influenciado…"></div></div>
-      ${UI.botoesModal(!!r.id)}`, { largo: true, semFoco: true });
-    ligarEscalas(m);
-    m.querySelector("#f_data").addEventListener("change", (e) => { if (e.target.value) checkin(e.target.value, foco); });
-    const atualizaHoras = () => {
-      const hh = BE.horasEntre(UI.valor("f_dormiu"), UI.valor("f_acordou"));
-      m.querySelector("#f_horas").placeholder = hh != null ? String(N.arred(hh, 2)).replace(".", ",") : "7,5";
+  // "12" → 120, "8" → 80, "13,5" → 135: como se fala no Brasil
+  function mm(v) { return v == null ? null : v < 30 ? Math.round(v * 10) : Math.round(v); }
+  function sinal(tipo, id, ini) {
+    const d = D(), x = id ? achar(d.sinais, id) : null;
+    ini = ini || {};
+    let t = x ? x.tipo : tipo || ini.tipo || (window.App.estado.saude || {}).tipo || "pressao";
+    const b = x || Object.assign({ data: N.hoje(0), hora: N.horaAgora(), valor: null, valor2: null, pulso: null, momento: "", obs: "" }, ini);
+    const campos = () => {
+      const T = SD.TIPOS[t], u = SD.ultimo(d, t), v = (k) => (N.temValor(b[k]) ? String(b[k]).replace(".", ",") : "");
+      const grande = (idc, rot, val, ex) => `<label class="med-campo"><span>${rot}</span><input id="${idc}" type="text" inputmode="decimal" autocomplete="off" value="${val}" placeholder="${ex}"></label>`;
+      if (t === "pressao") return `<div class="med-campos">${grande("f_v", "Máxima", v("valor"), "120")}<i>por</i>${grande("f_v2", "Mínima", v("valor2"), "80")}</div>
+        <div class="campo"><label for="f_pulso">Batimentos, se o aparelho mostrar</label><input id="f_pulso" type="number" inputmode="numeric" min="25" max="250" value="${N.temValor(b.pulso) ? b.pulso : ""}" placeholder="72"></div>`;
+      return `<div class="med-campos um">${grande("f_v", T.r + ", " + T.un, v("valor"), T.dica.replace("ex.: ", ""))}</div>${SD.MOMENTOS[t] ? `<div class="campo"><label>Momento</label>${window.Personalizar.seg("f-momento", SD.MOMENTOS[t], b.momento || (t === "batimentos" ? "repouso" : u && u.momento) || "jejum")}</div>` : ""}`;
     };
-    m.querySelector("#f_dormiu").addEventListener("change", atualizaHoras);
-    m.querySelector("#f_acordou").addEventListener("change", atualizaHoras);
-    if (foco) { const el = m.querySelector("#ck-" + foco); if (el) setTimeout(() => el.scrollIntoView({ block: "start", behavior: "smooth" }), 60); }
-    m.querySelector("#btnSalvar").onclick = () => {
-      const reg = {
-        dormiu: UI.valor("f_dormiu") || null, acordou: UI.valor("f_acordou") || null, sonoHoras: UI.numero("f_horas"),
-        sonoQualidade: lerEscala(m, "f_qual"), humor: lerEscala(m, "f_humor"), energia: lerEscala(m, "f_energia"), estresse: lerEscala(m, "f_estresse"),
-        passos: UI.numero("f_passos"), minutosAtivos: UI.numero("f_ativos"), sintomas: UI.chips("f_sint"), obs: UI.texto("f_obs")
-      };
-      if (reg.sonoHoras != null && (reg.sonoHoras < 0 || reg.sonoHoras > 24)) { UI.toast("Horas de sono entre 0 e 24."); return; }
-      const vazio = Object.keys(reg).every((k) => reg[k] == null || reg[k] === "" || (Array.isArray(reg[k]) && !reg[k].length));
-      const atual = BE.checkin(d, data);
-      if (vazio) { if (atual) d.bemEstar = d.bemEstar.filter((x) => x !== atual); UI.fecharModal(); salvar(atual ? "Check-in apagado." : null); return; }
-      if (atual) Object.assign(atual, reg);
-      else d.bemEstar.push(Object.assign({ id: N.novoId(), usuarioId: uid(), data }, reg));
-      UI.fecharModal();
-      vibrar();
-      salvar("Check-in salvo.");
+    const m = abrir(`<h3>${x ? "Editar medida" : "Registrar medida"}</h3>
+      ${x ? "" : `<div class="med-tipos" role="radiogroup" aria-label="O que você mediu">${SD.ORDEM.map((k) => `<button type="button" role="radio" data-t="${k}" aria-checked="${k === t}" class="${k === t ? "ativo" : ""}">${UI.svg(SD.TIPOS[k].ic)}<span>${SD.TIPOS[k].r}</span></button>`).join("")}</div>`}
+      <div id="medCampos">${campos()}</div><p class="med-faixa" id="medFaixa" aria-live="polite"></p>
+      <div class="par"><div class="campo"><label for="f_data">Dia</label><input id="f_data" type="date" value="${b.data}" max="${N.hoje(0)}"></div><div class="campo"><label for="f_hora">Hora</label><input id="f_hora" type="time" value="${b.hora || ""}"></div></div>
+      <div class="campo"><label for="f_obs">Observação</label><input id="f_obs" value="${esc(b.obs || "")}" placeholder="ex.: braço esquerdo, depois do café"></div>
+      ${UI.botoesModal(!!x)}`, { semFoco: true });
+    m.classList.add("modal-medida");
+    const num = (idc) => UI.numero(idc);
+    const ler = () => {
+      const r = { tipo: t, valor: num("f_v"), valor2: null, pulso: null, momento: "" };
+      if (t === "pressao") { r.valor = mm(r.valor); r.valor2 = mm(num("f_v2")); r.pulso = num("f_pulso"); if (r.valor != null && r.valor2 != null && r.valor < r.valor2) { const a = r.valor; r.valor = r.valor2; r.valor2 = a; } }
+      const mo = m.querySelector("[data-acao='f-momento'].ativo"); if (mo) r.momento = mo.dataset.k;
+      return r;
     };
-    if (r.id) m.querySelector("#btnExcluir").onclick = () => UI.confirmar({ titulo: "Apagar check-in", texto: `Apagar o check-in de ${UI.dataLonga(data)}?`, rotulo: "Apagar",
-      aoConfirmar: () => App.comDesfazer("Check-in apagado.", () => { d.bemEstar = d.bemEstar.filter((x) => x.id !== r.id); }) });
-  }
-
-  // =====================================================================
-  // HÁBITOS
-  // =====================================================================
-  const EMOJIS_HABITO = ["✅", "💧", "🚶", "🏃", "🧘", "📖", "🍎", "🥗", "😴", "🦷", "💊", "🧴", "🙏", "✍️", "🎸", "📵", "🍬", "🚭", "🍷", "☀️", "🌙", "🧹", "🐶", "💰"];
-  function habito(id, modelo) {
-    const d = D();
-    const h = id ? BE.habito(d, id) : null;
-    const ini = h || Object.assign({ nome: "", emoji: "✅", tipo: "sim", meta: null, unidade: "", dias: DIAS.slice(), horario: "", cor: BE.CORES_HABITO[3], duracao: null, inicio: N.hoje(0) }, modelo || {});
-    const m = UI.abrirModal(`
-      <h3>${h ? "Editar hábito" : modelo ? "Novo desafio" : "Novo hábito"}</h3>
-      <div class="par">
-        <div class="campo"><label for="f_nome">Nome</label><input id="f_nome" value="${esc(ini.nome)}" placeholder="ex.: Ler antes de dormir"></div>
-        <div class="campo"><label for="f_emoji">Ícone</label><input id="f_emoji" value="${esc(ini.emoji || "")}" maxlength="4" class="campo-emoji"></div>
-      </div>
-      <div class="emoji-sugestoes" id="f_emojis">${EMOJIS_HABITO.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join("")}</div>
-      ${BE.automatico(ini) ? `<p class="ajuda">${ini.agua ? "💧 Este hábito conta sozinho pela água registrada no dia." : "👟 Este hábito conta sozinho pelos passos do check-in."}</p>` : `
-      <div class="campo"><label>Tipo</label>${window.Personalizar.seg("f-tipo-habito", [{ k: "sim", r: "Feito / não feito" }, { k: "quantidade", r: "Quantidade com meta" }], ini.tipo)}</div>`}
-      <div class="par" id="f_qtd"${ini.tipo === "quantidade" ? "" : " hidden"}>
-        <div class="campo"><label for="f_meta">Meta por dia</label><input id="f_meta" type="number" min="0" step="any" value="${N.temValor(ini.meta) ? ini.meta : ""}" placeholder="ex.: 10"></div>
-        <div class="campo"><label for="f_un">Unidade</label><input id="f_un" value="${esc(ini.unidade || "")}" placeholder="páginas, min, copos…"${BE.automatico(ini) ? " readonly" : ""}></div>
-      </div>
-      <div class="campo"><label>Dias da semana</label>${diasChips("f_dias", ini.dias)}</div>
-      <div class="par">
-        <div class="campo"><label for="f_hora">Horário ${UI.dica("Opcional. Com horário, aparece em ordem no roteiro do dia e pode virar lembrete.")}</label><input id="f_hora" type="time" value="${esc(ini.horario || "")}"></div>
-        <div class="campo"><label>Cor</label>${coresChips(ini.cor)}</div>
-      </div>
-      <div class="ck-bloco"><div class="ck-tit">🏆 Desafio <small class="dim">opcional</small></div>
-        <div class="par">
-          <div class="campo"><label for="f_dur">Duração (dias) ${UI.dica("Com duração, vira um desafio: mostra o dia atual, o progresso e termina sozinho.")}</label><input id="f_dur" type="number" min="1" max="366" value="${N.temValor(ini.duracao) ? ini.duracao : ""}" placeholder="sem fim"></div>
-          <div class="campo"><label for="f_ini">Começa em</label><input id="f_ini" type="date" value="${esc(ini.inicio || N.hoje(0))}"></div>
-        </div>
-      </div>
-      <div class="campo"><label for="f_obs">Por que este hábito? <small class="dim">opcional</small></label><input id="f_obs" value="${esc(ini.obs || "")}" placeholder="sua motivação aparece no cartão do hábito"></div>
-      ${UI.botoesModal(!!h)}`, { largo: true });
-    let tipo = ini.tipo;
-    m.querySelectorAll("[data-acao='f-tipo-habito']").forEach((b) => { b.removeAttribute("data-acao"); b.addEventListener("click", () => {
-      tipo = b.dataset.k;
-      m.querySelectorAll(".seg-opcoes button").forEach((x) => { x.classList.toggle("ativo", x === b); x.setAttribute("aria-checked", x === b); });
-      m.querySelector("#f_qtd").hidden = tipo !== "quantidade";
-    }); });
-    m.querySelector("#f_emojis").addEventListener("click", (e) => { const b = e.target.closest("[data-e]"); if (b) m.querySelector("#f_emoji").value = b.dataset.e; });
-    ligarCores(m);
-    m.querySelector("#btnSalvar").onclick = () => {
-      const nome = UI.texto("f_nome");
-      if (!nome) { UI.toast("Dê um nome ao hábito."); return; }
-      const dias = lerDias("f_dias");
-      if (!dias.length) { UI.toast("Escolha pelo menos um dia da semana."); return; }
-      const meta = UI.numero("f_meta");
-      if (tipo === "quantidade" && !(meta > 0)) { UI.toast("Informe a meta por dia."); return; }
-      const reg = { nome, emoji: UI.texto("f_emoji") || "✅", tipo, meta: tipo === "quantidade" ? meta : null, unidade: tipo === "quantidade" ? UI.texto("f_un") : "",
-        dias, horario: UI.valor("f_hora") || "", cor: lerCor(m) || ini.cor, duracao: UI.numero("f_dur"), inicio: UI.valor("f_ini") || N.hoje(0), obs: UI.texto("f_obs") };
-      if (h) Object.assign(h, reg);
-      else d.habitos.push(Object.assign({ id: N.novoId(), usuarioId: uid(), ativo: true, criadoEm: new Date().toISOString(), ordem: d.habitos.length, agua: !!ini.agua, passos: !!ini.passos }, reg));
-      UI.fecharModal();
-      salvar(h ? "Hábito atualizado." : reg.duracao ? `Desafio “${nome}” começou!` : `Hábito “${nome}” criado.`);
-    };
-    if (h) m.querySelector("#btnExcluir").onclick = () => UI.confirmar({ titulo: "Excluir hábito", html: `Excluir <b>${esc(h.nome)}</b> e todas as marcações? Se quiser só parar por um tempo, use <b>Pausar</b> no cartão do hábito.`, rotulo: "Excluir",
-      aoConfirmar: () => App.comDesfazer("Hábito excluído.", () => { d.habitos = d.habitos.filter((x) => x.id !== h.id); d.habitoRegistros = d.habitoRegistros.filter((x) => x.habitoId !== h.id); }) });
-  }
-  function modelos() {
-    UI.abrirModal(`<h3>Desafios prontos</h3><p class="ajuda" style="margin-top:0">Escolha um para começar hoje — dá para ajustar tudo antes de salvar.</p>
-      <div class="modelos-grade">${BE.MODELOS.map((x, i) => `<button class="modelo-card" data-acao="habito-modelo" data-i="${i}" style="--c:${x.cor}"><span class="mc-ic">${x.emoji}</span><span><b>${esc(x.nome)}</b><small>${esc(x.desc)}</small></span><span class="mc-dur">${x.duracao} dias</span></button>`).join("")}</div>
-      <div class="modal-acoes"><button class="btn" data-acao="novo-habito">Criar do zero</button><button class="btn" data-acao="fechar-modal">Fechar</button></div>`, { largo: true });
-  }
-  function definirValorHabito(h, data, valor) {
-    const d = D();
-    const r = BE.registro(d, h.id, data);
-    if (!valor) { if (r) d.habitoRegistros = d.habitoRegistros.filter((x) => x !== r); }
-    else if (r) r.valor = valor;
-    else d.habitoRegistros.push({ id: N.novoId(), habitoId: h.id, data, valor });
-  }
-  function alternarHabito(id, data) {
-    const d = D(), h = BE.habito(d, id);
-    if (!h) return;
-    data = data || N.hoje(0);
-    if (BE.automatico(h)) { if (h.agua) window.Formularios.agua(data); else checkin(data, "passos"); return; }
-    if (h.tipo === "quantidade") { quantidadeHabito(id, data); return; }
-    const feito = BE.cumpridoNoDia(d, h, data);
-    definirValorHabito(h, data, feito ? 0 : 1);
-    vibrar();
-    const ds = BE.desafio(d, h);
-    salvar(feito ? null : ds && ds.estado === "concluido" ? `🏆 Desafio “${h.nome}” concluído!` : `${h.emoji || "✅"} ${h.nome} ✓`);
-  }
-  function quantidadeHabito(id, data) {
-    const d = D(), h = BE.habito(d, id);
-    if (!h) return;
-    data = data || N.hoje(0);
-    const meta = Number(h.meta) || 1;
-    const passo = meta >= 1000 ? Math.round(meta / 10) : meta >= 20 ? 5 : 1;
-    const desenhar = () => {
-      const v = BE.valorNoDia(D(), h, data);
-      return `<h3>${esc(h.emoji || "")} ${esc(h.nome)}</h3><p class="ajuda" style="margin-top:0">${UI.dataLonga(data)} · meta ${UI.numAuto(meta, 1)} ${esc(h.unidade || "")}</p>
-        <div class="qtd-habito"><button class="btn" data-acao="habito-somar" data-id="${h.id}" data-data="${data}" data-v="${-passo}" aria-label="Menos">−</button>
-          <div class="qh-valor"><b>${UI.numAuto(v, 1)}</b><small>de ${UI.numAuto(meta, 1)} ${esc(h.unidade || "")}</small></div>
-          <button class="btn" data-acao="habito-somar" data-id="${h.id}" data-data="${data}" data-v="${passo}" aria-label="Mais">+</button></div>
-        ${UI.barra(Math.min(100, (v / meta) * 100), v >= meta ? "var(--up)" : h.cor || "var(--cy)")}
-        <div class="botoes-linha centro"><button class="btn" data-acao="habito-somar" data-id="${h.id}" data-data="${data}" data-v="${meta - v}" ${v >= meta ? "disabled" : ""}>Completar meta</button></div>
-        <div class="par"><div class="campo"><label for="f_qv">Valor exato</label><input id="f_qv" type="number" min="0" step="any" value="${v || ""}"></div>
-          <div class="campo"><label>&nbsp;</label><button class="btn primario" data-acao="habito-definir" data-id="${h.id}" data-data="${data}">Salvar valor</button></div></div>
-        <div class="modal-acoes"><button class="btn salvar" data-acao="fechar-modal">Fechar</button></div>`;
-    };
-    UI.abrirModal(desenhar(), { semFoco: true });
-    redesenharQtd = () => { if (UI.modalAberto() && document.querySelector("#modal .qtd-habito")) document.getElementById("modal").innerHTML = `<button class="modal-fechar" data-acao="fechar-modal" aria-label="Fechar">${UI.svg("fechar")}</button>` + desenhar(); };
-  }
-  let redesenharQtd = null;
-  function pausarHabito(id) {
-    const d = D(), h = BE.habito(d, id);
-    if (!h) return;
-    h.ativo = h.ativo === false;
-    salvar(h.ativo ? `“${h.nome}” voltou para o seu dia.` : `“${h.nome}” pausado. Ele não aparece mais no roteiro.`);
-  }
-
-  // =====================================================================
-  // REMÉDIOS
-  // =====================================================================
-  const INSTRUCOES = ["Indiferente", "Em jejum", "Antes de comer", "Com comida", "Depois de comer", "Antes de dormir"];
-  function remedio(id) {
-    const d = D();
-    const r = id ? BE.remedio(d, id) : null;
-    const ini = r || { nome: "", tipo: "Remédio", qtdDose: 1, unidadeDose: "comprimido", frequencia: "diario", dias: DIAS.slice(), intervaloDias: 2, horarios: ["08:00"], inicio: N.hoje(0), fim: null, estoque: null, estoqueMinimo: null, instrucao: "Indiferente", obs: "", cor: "#0A84FF" };
-    const freq = [{ k: "diario", r: "Todo dia" }, { k: "dias", r: "Dias da semana" }, { k: "intervalo", r: "A cada X dias" }, { k: "sob-demanda", r: "Quando precisar" }];
-    const m = UI.abrirModal(`
-      <h3>${r ? "Editar remédio" : "Novo remédio ou suplemento"}</h3>
-      <div class="par">
-        <div class="campo"><label for="f_nome">Nome</label><input id="f_nome" value="${esc(ini.nome)}" placeholder="ex.: Vitamina D 2000 UI"></div>
-        <div class="campo"><label for="f_tipo">Tipo</label><select id="f_tipo">${UI.opcoes(BE.TIPOS_REMEDIO, ini.tipo)}</select></div>
-      </div>
-      <div class="par3">
-        <div class="campo"><label for="f_qd">Dose</label><input id="f_qd" type="number" min="0" step="any" value="${N.temValor(ini.qtdDose) ? ini.qtdDose : 1}"></div>
-        <div class="campo"><label for="f_ud">Unidade</label><select id="f_ud">${UI.opcoes(BE.UNIDADES_DOSE, ini.unidadeDose)}</select></div>
-        <div class="campo"><label for="f_instr">Como tomar</label><select id="f_instr">${UI.opcoes(INSTRUCOES, ini.instrucao)}</select></div>
-      </div>
-      <div class="campo"><label>Frequência</label>${window.Personalizar.seg("f-freq", freq, ini.frequencia)}</div>
-      <div class="campo" id="f_bloco_dias"${ini.frequencia === "dias" ? "" : " hidden"}><label>Dias da semana</label>${diasChips("f_dias", ini.dias)}</div>
-      <div class="campo" id="f_bloco_int"${ini.frequencia === "intervalo" ? "" : " hidden"}><label for="f_int">A cada quantos dias</label><input id="f_int" type="number" min="2" max="60" value="${ini.intervaloDias || 2}"></div>
-      <div class="campo" id="f_bloco_horas"${ini.frequencia === "sob-demanda" ? " hidden" : ""}><label>Horários</label><div id="f_horas" class="horas-lista">${(ini.horarios || ["08:00"]).map((h) => campoHora(h)).join("")}</div>
-        <button type="button" class="link-acao" id="f_add_hora">+ adicionar horário</button></div>
-      <div class="par">
-        <div class="campo"><label for="f_inicio">Início</label><input id="f_inicio" type="date" value="${esc(ini.inicio || N.hoje(0))}"></div>
-        <div class="campo"><label for="f_fim">Até ${UI.dica("Opcional. Para tratamentos com prazo, como um antibiótico de 7 dias.")}</label><input id="f_fim" type="date" value="${esc(ini.fim || "")}"></div>
-      </div>
-      <div class="ck-bloco"><div class="ck-tit">📦 Estoque <small class="dim">opcional</small></div>
-        <div class="par">
-          <div class="campo"><label for="f_est">Tenho em casa</label><input id="f_est" type="number" min="0" step="any" value="${N.temValor(ini.estoque) ? ini.estoque : ""}" placeholder="ex.: 30"></div>
-          <div class="campo"><label for="f_min">Avisar com ${UI.dica("Quando o estoque chegar aqui (ou faltar 5 dias), aparece um alerta e o botão para pôr na lista de compras.")}</label><input id="f_min" type="number" min="0" step="any" value="${N.temValor(ini.estoqueMinimo) ? ini.estoqueMinimo : ""}" placeholder="ex.: 5"></div>
-        </div>
-        <p class="ajuda">Cada dose marcada como tomada desconta do estoque.</p>
-      </div>
-      <div class="campo"><label for="f_obs">Para que serve / observações</label><input id="f_obs" value="${esc(ini.obs || "")}" placeholder="opcional — ex.: pressão, receita do Dr. Silva"></div>
-      <p class="ajuda">⚕️ O app ajuda a lembrar e registrar. Siga sempre a orientação do médico ou farmacêutico.</p>
-      ${UI.botoesModal(!!r)}`, { largo: true });
-    let frequencia = ini.frequencia;
-    m.querySelectorAll("[data-acao='f-freq']").forEach((b) => { b.removeAttribute("data-acao"); b.addEventListener("click", () => {
-      frequencia = b.dataset.k;
-      b.parentElement.querySelectorAll("button").forEach((x) => { x.classList.toggle("ativo", x === b); x.setAttribute("aria-checked", x === b); });
-      m.querySelector("#f_bloco_dias").hidden = frequencia !== "dias";
-      m.querySelector("#f_bloco_int").hidden = frequencia !== "intervalo";
-      m.querySelector("#f_bloco_horas").hidden = frequencia === "sob-demanda";
-    }); });
-    m.querySelector("#f_add_hora").addEventListener("click", () => {
-      const lista = m.querySelector("#f_horas");
-      const ult = Array.from(lista.querySelectorAll("input")).map((i) => i.value).filter(Boolean).sort().pop();
-      let nova = "20:00";
-      if (ult) { const [hh, mm] = ult.split(":").map(Number); nova = String(Math.min(23, hh + 8)).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); }
-      lista.insertAdjacentHTML("beforeend", campoHora(nova));
+    const valido = (r) => { const T = SD.TIPOS[t]; return r.valor != null && r.valor >= T.min && r.valor <= T.max && (t !== "pressao" || (r.valor2 != null && r.valor2 >= 30 && r.valor2 <= 180)); };
+    const previa = () => { const r = ler(), f = m.querySelector("#medFaixa"); if (!valido(r)) { f.innerHTML = ""; return; } const c = SD.classificar(D(), r); f.className = "med-faixa " + c.nivel; f.innerHTML = `<b>${SD.fmt(r)}</b> ${c.r}`; };
+    m.addEventListener("input", previa);
+    m.addEventListener("click", (e) => {
+      const bt = e.target.closest("[data-t]");
+      if (bt) { t = bt.dataset.t; m.querySelectorAll("[data-t]").forEach((y) => { y.classList.toggle("ativo", y === bt); y.setAttribute("aria-checked", y === bt); }); m.querySelector("#medCampos").innerHTML = campos(); previa(); const c = m.querySelector("#f_v"); if (c) c.focus(); return; }
+      const mo = e.target.closest("[data-acao='f-momento']");
+      if (mo) { e.stopPropagation(); mo.parentElement.querySelectorAll("button").forEach((y) => { y.classList.toggle("ativo", y === mo); y.setAttribute("aria-checked", y === mo); }); previa(); }
     });
-    m.querySelector("#f_horas").addEventListener("click", (e) => { const b = e.target.closest("[data-remover-hora]"); if (b && m.querySelectorAll("#f_horas .hora-item").length > 1) b.parentElement.remove(); });
+    // Enter na máxima pula para a mínima
+    m.addEventListener("keydown", (e) => { if (e.key !== "Enter" || e.target.nodeName !== "INPUT") return; e.preventDefault(); const p = m.querySelector("#f_v2"); if (e.target.id === "f_v" && p) p.focus(); else m.querySelector("#btnSalvar").click(); });
+    previa();
+    setTimeout(() => { const c = m.querySelector("#f_v"); if (c && !x) c.focus(); }, 60);
     m.querySelector("#btnSalvar").onclick = () => {
-      const nome = UI.texto("f_nome");
-      if (!nome) { UI.toast("Informe o nome."); return; }
-      const horarios = Array.from(m.querySelectorAll("#f_horas input")).map((i) => i.value).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).sort();
-      if (frequencia !== "sob-demanda" && !horarios.length) { UI.toast("Informe pelo menos um horário."); return; }
-      const dias = lerDias("f_dias");
-      if (frequencia === "dias" && !dias.length) { UI.toast("Escolha os dias da semana."); return; }
-      const qd = UI.numero("f_qd") || 1, ud = UI.valor("f_ud");
-      const fim = UI.valor("f_fim") || null, inicio = UI.valor("f_inicio") || N.hoje(0);
-      if (fim && fim < inicio) { UI.toast("A data final é antes do início."); return; }
-      const reg = { nome, tipo: UI.valor("f_tipo"), qtdDose: qd, unidadeDose: ud, porDose: qd, dose: `${UI.numAuto(qd, 2)} ${BE.unidade(qd, ud)}`,
-        frequencia, dias: frequencia === "dias" ? dias : DIAS.slice(), intervaloDias: UI.numero("f_int") || 2, horarios: frequencia === "sob-demanda" ? [] : horarios,
-        inicio, fim, estoque: UI.numero("f_est"), estoqueMinimo: UI.numero("f_min"), instrucao: UI.valor("f_instr"), obs: UI.texto("f_obs") };
-      if (r) Object.assign(r, reg);
-      else d.remedios.push(Object.assign({ id: N.novoId(), usuarioId: uid(), ativo: true, criadoEm: new Date().toISOString() }, reg));
+      const r = ler();
+      if (!valido(r)) { UI.toast(r.valor == null ? "Digite o valor da medida." : t === "pressao" ? "Confira os dois números da pressão, por exemplo 120 e 80." : `Confira o valor: ${SD.TIPOS[t].r.toLowerCase()} costuma ficar entre ${SD.TIPOS[t].min} e ${SD.TIPOS[t].max}.`); return; }
+      Object.assign(r, { data: UI.valor("f_data") || N.hoje(0), hora: UI.valor("f_hora") || "", obs: UI.texto("f_obs") });
       UI.fecharModal();
-      salvar(r ? "Remédio atualizado." : `${nome} cadastrado.`);
+      registrar(r, x);
     };
-    if (r) m.querySelector("#btnExcluir").onclick = () => UI.confirmar({ titulo: "Excluir remédio", html: `Excluir <b>${esc(r.nome)}</b> e o histórico de doses? Se o tratamento só acabou, edite e preencha a data <b>Até</b> — o histórico fica guardado.`, rotulo: "Excluir",
-      aoConfirmar: () => App.comDesfazer("Remédio excluído.", () => { d.remedios = d.remedios.filter((x) => x.id !== r.id); d.doses = d.doses.filter((x) => x.remedioId !== r.id); }) });
+    if (x) m.querySelector("#btnExcluir").onclick = () => { UI.fecharModal(); App.comDesfazer("Medida excluída.", () => { d.sinais = d.sinais.filter((y) => y.id !== x.id); }); };
   }
-  function campoHora(h) {
-    return `<span class="hora-item"><input type="time" value="${esc(h || "")}"><button type="button" class="btn fantasma pequeno" data-remover-hora aria-label="Remover horário">${UI.svg("fechar")}</button></span>`;
+  // usado também pelo registro por frase ("pressão 12 por 8")
+  function registrar(r, x) {
+    const d = D();
+    if (x) Object.assign(x, r); else d.sinais.push(Object.assign({ id: N.novoId(), usuarioId: uid() }, r));
+    if ((window.App.estado.saude || {}).tipo !== undefined) window.App.estado.saude.tipo = r.tipo;
+    const c = SD.classificar(d, r), o = r.data >= N.hoje(-1) ? SD.orientacao(d, r) : null;
+    salvar(o ? null : `${SD.TIPOS[r.tipo].r} ${SD.fmt(r)}: ${c.r}.`);
+    if (o) UI.aposVoltar(() => mostrarOrientacao(o, r));
   }
-  // marca/desmarca uma dose — mexe no estoque junto
-  function definirDose(rid, data, horario, status, extra) {
-    const d = D(), r = BE.remedio(d, rid);
-    if (!r) return;
-    let x = BE.dose(d, rid, data, horario);
-    const antes = x ? x.status : "Pendente";
-    if (status === "Pendente") { if (x) d.doses = d.doses.filter((y) => y !== x); }
-    else if (x) { x.status = status; x.hora = N.horaAgora(); }
-    else d.doses.push(x = { id: N.novoId(), remedioId: rid, data, horario, status, hora: N.horaAgora(), extra: !!extra });
-    const porDose = Number(r.porDose) || 1;
-    if (N.temValor(r.estoque)) {
-      if (antes !== "Tomado" && status === "Tomado") r.estoque = Math.max(0, Number(r.estoque) - porDose);
-      if (antes === "Tomado" && status !== "Tomado") r.estoque = Number(r.estoque) + porDose;
-    }
-    if (status === "Tomado") vibrar();
-    const est = BE.estoque(r);
-    salvar(status === "Tomado" ? `💊 ${r.nome} tomado${est && est.baixo ? ` · restam ${UI.numAuto(est.qtd, 1)}` : ""}.` : status === "Pulado" ? `${r.nome}: dose pulada.` : null);
-  }
-  function repor(rid) {
-    const d = D(), r = BE.remedio(d, rid);
-    if (!r) return;
-    const m = UI.abrirModal(`<h3>Repor estoque — ${esc(r.nome)}</h3>
-      <p class="ajuda" style="margin-top:0">Em casa agora: <b>${N.temValor(r.estoque) ? UI.numAuto(r.estoque, 1) + " " + esc(BE.unidade(r.estoque, r.unidadeDose || "")) : "não controlado"}</b></p>
-      <div class="campo"><label for="f_qtd">Quantidade comprada</label><input id="f_qtd" type="number" min="0" step="any" placeholder="ex.: 30"></div>
-      ${UI.botoesModal(false, "Somar ao estoque")}`);
-    m.querySelector("#btnSalvar").onclick = () => {
-      const q = UI.numero("f_qtd");
-      if (!(q > 0)) { UI.toast("Informe a quantidade."); return; }
-      r.estoque = (Number(r.estoque) || 0) + q;
-      UI.fecharModal();
-      salvar(`Estoque de ${r.nome}: ${UI.numAuto(r.estoque, 1)}.`);
-    };
-  }
-  function paraListaDeCompras(rid) {
-    const d = D(), r = BE.remedio(d, rid), C = window.Compras;
-    if (!r) return;
-    const mes = C.mesAtual ? C.mesAtual() : N.hoje(0).slice(0, 7);
-    if (d.compras.some((c) => c.remedioId === r.id && c.status === "Pendente")) { UI.toast(`${r.nome} já está na lista de compras.`); return; }
-    d.compras.push({ id: N.novoId(), usuarioId: uid(), alimentoId: null, remedioId: r.id, nome: r.nome, categoria: r.tipo === "Remédio" ? "Outros" : "Suplementos",
-      quantidade: 1, unidade: "cx", precoEstimado: null, precoPago: null, mercado: "Farmácia", prioridade: "Alta", status: "Pendente",
-      dataCompra: null, dataPrevista: null, origem: "manual", auto: false, motivo: "remédio acabando", criadoEm: N.hoje(0), mes, obs: "" });
-    App.salvar(`${r.nome} adicionado à lista de compras (Farmácia).`);
+  function mostrarOrientacao(o, r) {
+    const m = abrir(`<div class="orienta${o.urgente ? " urgente" : ""}"><span class="orienta-ic">${UI.svg("alerta")}</span><h3>${o.titulo}</h3><p class="orienta-val">${SD.fmt(r)}</p><p>${o.texto}</p>
+      <p class="ajuda">A medida foi salva. Referência: ${SD.FONTES[r.tipo]}.</p></div>
+      <div class="modal-acoes">${o.urgente ? `<a class="btn perigo salvar" href="tel:192">${UI.svg("telefone")}Ligar 192</a>` : ""}<button class="btn ${o.urgente ? "" : "primario salvar"}" data-acao="medir-de-novo" data-tipo="${r.tipo}">Medir de novo</button><button class="btn" data-acao="fechar-modal">Entendi</button></div>`, { semFoco: true });
+    m.classList.add("modal-orienta");
   }
 
   // =====================================================================
-  // JEJUM
+  // CONSULTAS
   // =====================================================================
-  function localDT(iso) { const x = new Date(iso); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
-  function deLocalDT(v) { return v ? new Date(v).toISOString() : null; }
-  function jejum() {
-    const d = D(), at = BE.jejumAtivo(d);
-    if (at) { editarJejum(at.id); return; }
-    const padrao = Number(d.config.jejumPadrao) || 16;
-    const m = UI.abrirModal(`<h3>Começar jejum</h3>
-      <div class="campo"><label>Duração</label><div class="protocolos">${BE.PROTOCOLOS.map((p) => `<button type="button" class="protocolo${p.h === padrao ? " ativo" : ""}" data-h="${p.h}"><b>${p.r}</b><small>${p.s}</small></button>`).join("")}</div></div>
-      <div class="par"><div class="campo"><label for="f_h">Ou horas</label><input id="f_h" type="number" min="1" max="72" step="0.5" value="${padrao}"></div>
-        <div class="campo"><label for="f_ini">Começou em</label><input id="f_ini" type="datetime-local" value="${localDT(new Date().toISOString())}"></div></div>
-      <p class="ajuda">Pode ajustar o início se esqueceu de marcar na hora da última refeição. Jejum não é indicado para todo mundo (gestantes, diabéticos, quem tem histórico de transtorno alimentar…) — na dúvida, fale com um profissional de saúde.</p>
-      ${UI.botoesModal(false, "Começar")}`, { semFoco: true });
-    m.querySelector(".protocolos").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-h]"); if (!b) return;
-      m.querySelectorAll(".protocolo").forEach((x) => x.classList.toggle("ativo", x === b));
-      m.querySelector("#f_h").value = b.dataset.h;
+  function consulta(id, ini) {
+    const d = D(), c = id ? SD.consulta(d, id) : null, b = c || Object.assign({ data: N.hoje(7), hora: "", tipo: "Consulta", titulo: "", profissional: "", local: "", telefone: "", perguntas: [], anotacoes: "", status: "marcada" }, ini || {});
+    const conhecidos = Array.from(new Set(d.consultas.map((x) => x.profissional).filter(Boolean)));
+    const m = abrir(`<h3>${c ? "Editar consulta" : "Nova consulta ou exame"}</h3>
+      <div class="campo"><label>Tipo</label>${window.Personalizar.seg("f-tipo-c", SD.TIPOS_CONSULTA.map((x) => ({ k: x, r: x })), b.tipo)}</div>
+      <div class="par"><div class="campo"><label for="f_tit">Especialidade ou exame</label><input id="f_tit" data-busca="especialidades" value="${esc(b.titulo)}" placeholder="ex.: Cardiologista" autocomplete="off"></div>
+        <div class="campo"><label for="f_prof">Nome do profissional</label><input id="f_prof" value="${esc(b.profissional)}" placeholder="ex.: Dra. Ana Souza" list="f_profs" autocomplete="off"><datalist id="f_profs">${conhecidos.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></div></div>
+      <div class="par"><div class="campo"><label for="f_data">Dia</label><input id="f_data" type="date" value="${b.data}"></div><div class="campo"><label for="f_hora">Hora</label><input id="f_hora" type="time" value="${b.hora}"></div></div>
+      <div class="par"><div class="campo"><label for="f_local">Local</label><input id="f_local" value="${esc(b.local)}" placeholder="clínica ou endereço"></div><div class="campo"><label for="f_tel">Telefone</label><input id="f_tel" type="tel" inputmode="tel" value="${esc(b.telefone)}"></div></div>
+      <div class="campo"><label for="f_perg">O que perguntar ou contar</label><textarea id="f_perg" rows="3" placeholder="uma pergunta por linha">${esc((b.perguntas || []).map((p) => p.t).join("\n"))}</textarea></div>
+      ${c ? `<div class="campo"><label for="f_anot">O que foi dito</label><textarea id="f_anot" rows="3" placeholder="diagnóstico, orientações, mudanças de remédio">${esc(b.anotacoes || "")}</textarea></div>` : ""}
+      ${UI.botoesModal(!!c)}`, { largo: true, semFoco: true });
+    m.addEventListener("click", (e) => { const t = e.target.closest("[data-acao='f-tipo-c']"); if (!t) return; e.stopPropagation(); t.parentElement.querySelectorAll("button").forEach((y) => { y.classList.toggle("ativo", y === t); y.setAttribute("aria-checked", y === t); }); });
+    m.querySelector("#btnSalvar").onclick = () => {
+      const tipo = (m.querySelector("[data-acao='f-tipo-c'].ativo") || { dataset: { k: "Consulta" } }).dataset.k, titulo = UI.texto("f_tit"), prof = UI.texto("f_prof"), data = UI.valor("f_data");
+      if (!data) { UI.toast("Escolha o dia."); return; }
+      const antes = {}; (b.perguntas || []).forEach((p) => { antes[p.t] = p.ok; });
+      const reg = { tipo, titulo: titulo || (prof ? "" : tipo), profissional: prof, data, hora: UI.valor("f_hora"), local: UI.texto("f_local"), telefone: UI.texto("f_tel"),
+        perguntas: UI.valor("f_perg").split("\n").map((x) => x.trim()).filter(Boolean).map((t) => ({ t, ok: !!antes[t] })), anotacoes: c ? UI.texto("f_anot") : b.anotacoes || "" };
+      // uma consulta que já aconteceu entra como feita
+      if (!c) reg.status = data < N.hoje(0) ? "feita" : "marcada"; else if (c.status === "feita" && data > N.hoje(0)) reg.status = "marcada";
+      if (c) Object.assign(c, reg); else d.consultas.push(Object.assign({ id: N.novoId(), usuarioId: uid() }, reg));
+      UI.fecharModal();
+      salvar(c ? "Consulta atualizada." : `Anotado: ${SD.tituloConsulta(reg)}, ${UI.naFrase(data)}${reg.hora ? " às " + reg.hora : ""}.`);
+    };
+    if (c) m.querySelector("#btnExcluir").onclick = () => UI.confirmar({ titulo: "Excluir consulta", texto: `${SD.tituloConsulta(c)}, ${UI.dataBR(c.data)}.`, rotulo: "Excluir", aoConfirmar: () => App.comDesfazer("Consulta excluída.", () => { d.consultas = d.consultas.filter((y) => y.id !== c.id); }) });
+  }
+  function verConsulta(id) {
+    const d = D(), c = SD.consulta(d, id);
+    if (!c) return;
+    const passou = c.data < N.hoje(0) || (c.data === N.hoje(0) && c.hora && c.hora < N.horaAgora()), aberta = c.status === "marcada";
+    const m = abrir(`<h3>${esc(SD.tituloConsulta(c))}</h3><p class="modal-sub">${esc([c.titulo && c.profissional ? c.profissional : "", c.status === "feita" ? "feita" : c.status === "cancelada" ? "cancelada" : ""].filter(Boolean).join(", "))}</p>
+      <div class="kvs"><div class="kv"><span>Quando</span><b>${UI.dataLonga(c.data)}${c.hora ? `, ${c.hora}` : ""}</b></div>${c.local ? `<div class="kv"><span>Onde<small>${esc(c.local)}</small></span><a class="btn pequeno" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.local)}" target="_blank" rel="noopener">Mapa</a></div>` : ""}${c.telefone ? `<div class="kv"><span>Telefone<small>${esc(c.telefone)}</small></span><a class="btn pequeno" href="tel:${esc(c.telefone.replace(/[^\d+]/g, ""))}">Ligar</a></div>` : ""}</div>
+      ${(c.perguntas || []).length ? `<div class="sechead">Para perguntar <small>toque no que já foi respondido</small></div><ul class="lista perguntas">${c.perguntas.map((p, i) => `<li class="linha"><button class="linha-corpo" data-acao="consulta-pergunta" data-id="${c.id}" data-i="${i}" aria-pressed="${!!p.ok}"><span class="check${p.ok ? " feito" : ""}" style="--ck:var(--c-saude)">${UI.svg("check")}</span><span class="linha-txt"><b>${esc(p.t)}</b></span></button></li>`).join("")}</ul>` : ""}
+      ${c.anotacoes ? `<div class="sechead">O que foi dito</div><p class="texto-livre">${esc(c.anotacoes)}</p>` : ""}
+      ${aberta && passou ? `<div class="campo"><label for="f_como">Como foi?</label><textarea id="f_como" rows="3" placeholder="diagnóstico, orientações, mudanças de remédio, próximo retorno"></textarea></div>` : ""}
+      <div class="modal-acoes">${aberta && passou ? `<button class="btn primario salvar" id="cFeita">Salvar e concluir</button>` : aberta ? `<button class="btn primario salvar" data-acao="consulta-relatorio">Resumo em PDF para levar</button>` : `<button class="btn primario salvar" data-acao="consulta-retorno" data-id="${c.id}">Marcar retorno</button>`}
+        ${aberta ? `<button class="btn" data-acao="consulta-agenda" data-id="${c.id}">Pôr no calendário</button>` : ""}<button class="btn" data-acao="editar-consulta" data-id="${c.id}">Editar</button></div>`, { semFoco: true });
+    const f = m.querySelector("#cFeita");
+    if (f) f.onclick = () => { const t = UI.texto("f_como"); c.status = "feita"; if (t) c.anotacoes = (c.anotacoes ? c.anotacoes + "\n" : "") + t; UI.fecharModal(); salvar("Consulta concluída."); };
+  }
+
+  // =====================================================================
+  // EXAMES
+  // =====================================================================
+  function exame(id, ini) {
+    const d = D(), x = id ? achar(d.exames, id) : null, b = x || Object.assign({ data: N.hoje(0), nome: "", valor: null, unidade: "", refMin: null, refMax: null, laboratorio: "", obs: "" }, ini || {});
+    const v = (k) => (N.temValor(b[k]) ? String(b[k]).replace(".", ",") : "");
+    const m = abrir(`<h3>${x ? "Editar resultado" : "Resultado de exame"}</h3>
+      <div class="campo"><label for="f_nome">Exame</label><input id="f_nome" data-busca="exames" value="${esc(b.nome)}" placeholder="ex.: Colesterol LDL" autocomplete="off"></div>
+      <div class="par"><div class="campo"><label for="f_valor">Resultado</label><input id="f_valor" type="text" inputmode="decimal" autocomplete="off" value="${v("valor")}"></div><div class="campo"><label for="f_un">Unidade</label><input id="f_un" value="${esc(b.unidade)}" placeholder="mg/dL" autocapitalize="off"></div></div>
+      <div class="par"><div class="campo"><label for="f_min">Referência, de</label><input id="f_min" type="text" inputmode="decimal" autocomplete="off" value="${v("refMin")}"></div><div class="campo"><label for="f_max">até</label><input id="f_max" type="text" inputmode="decimal" autocomplete="off" value="${v("refMax")}"></div></div>
+      <p class="ajuda">Copie a referência impressa no laudo: ela muda de um laboratório para outro. Se só houver um limite, preencha só ele.</p>
+      <div class="par"><div class="campo"><label for="f_data">Dia da coleta</label><input id="f_data" type="date" value="${b.data}" max="${N.hoje(0)}"></div><div class="campo"><label for="f_lab">Laboratório</label><input id="f_lab" value="${esc(b.laboratorio)}"></div></div>
+      <div class="campo"><label for="f_obs">Observação</label><input id="f_obs" value="${esc(b.obs)}"></div>
+      <div class="modal-acoes"><button class="btn primario salvar" id="btnSalvar">Salvar</button>${x ? `<button class="btn perigo" id="btnExcluir">Excluir</button>` : `<button class="btn" id="exOutro">Salvar e pôr outro</button>`}</div>`, { semFoco: !!b.nome });
+    // já existe um resultado desse exame: a unidade e a referência vêm dele
+    m.querySelector("#f_nome").addEventListener("change", (e) => {
+      const k = SD.nomeNorm(e.target.value), ant = d.exames.filter((y) => SD.nomeNorm(y.nome) === k).sort((p, q) => q.data.localeCompare(p.data))[0], pad = SD.EXAMES.find((y) => SD.nomeNorm(y[0]) === k), set = (i, val) => { const el = m.querySelector(i); if (val != null && val !== "" && !el.value) el.value = String(val).replace(".", ","); };
+      set("#f_un", ant ? ant.unidade : pad && pad[1]); if (ant) { set("#f_min", ant.refMin); set("#f_max", ant.refMax); }
     });
-    m.querySelector("#btnSalvar").onclick = () => {
-      const h = UI.numero("f_h"), ini = deLocalDT(UI.valor("f_ini"));
-      if (!(h > 0)) { UI.toast("Informe a duração em horas."); return; }
-      if (!ini || new Date(ini) > new Date(Date.now() + 60000)) { UI.toast("O início não pode ser no futuro."); return; }
-      d.jejuns.push({ id: N.novoId(), usuarioId: uid(), inicio: ini, fim: null, metaHoras: h, obs: "" });
-      d.config.jejumPadrao = h;
+    const gravar = (outro) => {
+      const reg = { nome: UI.texto("f_nome"), valor: UI.numero("f_valor"), unidade: UI.texto("f_un"), refMin: UI.numero("f_min"), refMax: UI.numero("f_max"), data: UI.valor("f_data") || N.hoje(0), laboratorio: UI.texto("f_lab"), obs: UI.texto("f_obs") };
+      if (!reg.nome) { UI.toast("Diga qual é o exame."); return; }
+      if (reg.valor == null) { UI.toast("Digite o resultado em número. Laudos em texto podem ir na observação da consulta."); return; }
+      if (x) Object.assign(x, reg); else d.exames.push(Object.assign({ id: N.novoId(), usuarioId: uid() }, reg));
       UI.fecharModal();
-      salvar(`⏳ Jejum de ${BE.fmtHoras(h)} começou. Termina às ${new Date(new Date(ini).getTime() + h * 3600000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`);
+      salvar(`${reg.nome}: ${SD.situacaoExame(reg).r}.`);
+      if (outro) UI.aposVoltar(() => exame(null, { data: reg.data, laboratorio: reg.laboratorio }));
     };
-  }
-  function encerrarJejum() {
-    const d = D(), at = BE.jejumAtivo(d);
-    if (!at) return;
-    at.fim = new Date().toISOString();
-    const h = BE.horasJejum(at), ok = h >= Number(at.metaHoras) - 0.01;
-    vibrar();
-    salvar(ok ? `🎉 Jejum concluído: ${BE.fmtHoras(h)}!` : `Jejum encerrado com ${BE.fmtHoras(h)} (meta ${BE.fmtHoras(at.metaHoras)}).`);
-  }
-  function editarJejum(id) {
-    const d = D(), j = d.jejuns.find((x) => x.id === id);
-    if (!j) return;
-    const m = UI.abrirModal(`<h3>${j.fim ? "Editar jejum" : "Jejum em andamento"}</h3>
-      <div class="par3">
-        <div class="campo"><label for="f_ini">Início</label><input id="f_ini" type="datetime-local" value="${localDT(j.inicio)}"></div>
-        <div class="campo"><label for="f_fim">Fim</label><input id="f_fim" type="datetime-local" value="${j.fim ? localDT(j.fim) : ""}"${j.fim ? "" : ' placeholder="em andamento"'}></div>
-        <div class="campo"><label for="f_h">Meta (horas)</label><input id="f_h" type="number" min="1" max="72" step="0.5" value="${j.metaHoras}"></div>
-      </div>
-      <div class="campo"><label for="f_obs">Anotação</label><input id="f_obs" value="${esc(j.obs || "")}" placeholder="opcional — como se sentiu"></div>
-      ${j.fim ? "" : `<p class="ajuda">Deixe o fim vazio para continuar contando.</p>`}
-      ${UI.botoesModal(true)}`, { semFoco: true });
-    m.querySelector("#btnSalvar").onclick = () => {
-      const ini = deLocalDT(UI.valor("f_ini")), fim = deLocalDT(UI.valor("f_fim")), h = UI.numero("f_h");
-      if (!ini) { UI.toast("Informe o início."); return; }
-      if (fim && fim <= ini) { UI.toast("O fim precisa ser depois do início."); return; }
-      if (!fim && d.jejuns.some((x) => x !== j && !x.fim)) { UI.toast("Já existe outro jejum em andamento."); return; }
-      Object.assign(j, { inicio: ini, fim, metaHoras: h || j.metaHoras, obs: UI.texto("f_obs") });
-      UI.fecharModal();
-      salvar("Jejum atualizado.");
-    };
-    m.querySelector("#btnExcluir").onclick = () => UI.confirmar({ titulo: "Excluir jejum", texto: "Excluir este jejum do histórico?", rotulo: "Excluir",
-      aoConfirmar: () => App.comDesfazer("Jejum excluído.", () => { d.jejuns = d.jejuns.filter((x) => x.id !== j.id); }) });
+    m.querySelector("#btnSalvar").onclick = () => gravar(false);
+    const o = m.querySelector("#exOutro"); if (o) o.onclick = () => gravar(true);
+    if (x) m.querySelector("#btnExcluir").onclick = () => { UI.fecharModal(); App.comDesfazer("Resultado excluído.", () => { d.exames = d.exames.filter((y) => y.id !== x.id); }); };
   }
 
   // =====================================================================
-  // ações
+  // VACINAS
   // =====================================================================
+  function vacina(id, ini) {
+    const d = D(), x = id ? achar(d.vacinas, id) : null, b = x || Object.assign({ data: N.hoje(0), nome: "", dose: "Dose única", proxima: "", local: "", lote: "", obs: "" }, ini || {});
+    const m = abrir(`<h3>${x ? "Editar vacina" : "Registrar vacina"}</h3>
+      <div class="par"><div class="campo"><label for="f_nome">Vacina</label><input id="f_nome" data-busca="vacinas" value="${esc(b.nome)}" placeholder="ex.: Gripe" autocomplete="off"></div><div class="campo"><label for="f_dose">Dose</label><select id="f_dose">${UI.opcoes(SD.DOSES_VACINA, b.dose)}</select></div></div>
+      <div class="par"><div class="campo"><label for="f_data">Tomada em</label><input id="f_data" type="date" value="${b.data}" max="${N.hoje(0)}"></div><div class="campo"><label for="f_prox">Próxima dose em</label><input id="f_prox" type="date" value="${b.proxima || ""}"></div></div>
+      <p class="ajuda">Copie a data da próxima dose da caderneta. O app lembra perto do dia.</p>
+      <div class="par"><div class="campo"><label for="f_local">Onde</label><input id="f_local" value="${esc(b.local)}" placeholder="posto ou clínica"></div><div class="campo"><label for="f_lote">Lote</label><input id="f_lote" value="${esc(b.lote)}"></div></div>
+      ${UI.botoesModal(!!x)}`, { semFoco: true });
+    m.querySelector("#btnSalvar").onclick = () => {
+      const reg = { nome: UI.texto("f_nome"), dose: UI.valor("f_dose"), data: UI.valor("f_data"), proxima: UI.valor("f_prox") || "", local: UI.texto("f_local"), lote: UI.texto("f_lote") };
+      if (!reg.nome || !reg.data) { UI.toast("Diga qual vacina e quando foi."); return; }
+      if (reg.proxima && reg.proxima <= reg.data) { UI.toast("A próxima dose precisa ser depois desta."); return; }
+      if (x) Object.assign(x, reg); else d.vacinas.push(Object.assign({ id: N.novoId(), usuarioId: uid(), obs: "" }, reg));
+      UI.fecharModal();
+      salvar(`${reg.nome} registrada${reg.proxima ? `. Próxima em ${UI.dataBR(reg.proxima)}` : ""}.`);
+    };
+    if (x) m.querySelector("#btnExcluir").onclick = () => { UI.fecharModal(); App.comDesfazer("Vacina excluída.", () => { d.vacinas = d.vacinas.filter((y) => y.id !== x.id); }); };
+  }
+
+  // =====================================================================
+  // FICHA MÉDICA
+  // =====================================================================
+  function ficha() {
+    const d = D(), f = d.ficha || {}, ct = (f.contatos || []).concat([{}, {}]).slice(0, Math.max(2, (f.contatos || []).length + 1));
+    const area = (id, rot, ph) => `<div class="campo"><label for="f_${id}">${rot}</label><textarea id="f_${id}" rows="2" placeholder="${ph}">${esc(f[id] || "")}</textarea></div>`, campo = (id, rot, ph, tipo) => `<div class="campo"><label for="f_${id}">${rot}</label><input id="f_${id}" ${tipo || ""} value="${esc(f[id] || "")}" placeholder="${ph || ""}"></div>`;
+    const m = abrir(`<h3>Ficha médica</h3><p class="ajuda">Para ter à mão numa consulta ou emergência. Preencha só o que quiser.</p>
+      <div class="campo"><label>Tipo sanguíneo</label>${window.Personalizar.seg("f-sangue", SD.SANGUE.map((x) => ({ k: x, r: x })), f.sangue || "")}</div>
+      ${area("alergias", "Alergias", "remédios, alimentos, látex…")}${area("condicoes", "Doenças e condições", "ex.: pressão alta, asma, diabetes tipo 2")}${area("cirurgias", "Cirurgias e internações", "o quê e quando")}
+      <div class="sechead">Quem avisar</div>${ct.map((c, i) => `<div class="par contato"><div class="campo"><label for="c_n${i}">Nome</label><input id="c_n${i}" value="${esc(c.nome || "")}" placeholder="${i ? "" : "ex.: Maria, mãe"}"></div><div class="campo"><label for="c_t${i}">Telefone</label><input id="c_t${i}" type="tel" inputmode="tel" value="${esc(c.tel || "")}"></div></div>`).join("")}
+      <div class="sechead">Plano e médico</div><div class="par">${campo("plano", "Plano de saúde")}${campo("cartao", "Número da carteirinha", "", 'inputmode="numeric"')}</div><div class="par">${campo("sus", "Cartão do SUS", "", 'inputmode="numeric"')}${campo("medico", "Médico de confiança", "nome e telefone")}</div>
+      ${area("obs", "Outras informações", "ex.: uso óculos, tenho marca-passo, sou doador de órgãos")}
+      ${UI.botoesModal(false)}`, { largo: true, semFoco: true });
+    m.addEventListener("click", (e) => { const t = e.target.closest("[data-acao='f-sangue']"); if (!t) return; e.stopPropagation(); const era = t.classList.contains("ativo"); t.parentElement.querySelectorAll("button").forEach((y) => { y.classList.toggle("ativo", y === t && !era); y.setAttribute("aria-checked", y === t && !era); }); });
+    m.querySelector("#btnSalvar").onclick = () => {
+      const s = m.querySelector("[data-acao='f-sangue'].ativo");
+      d.ficha = { sangue: s ? s.dataset.k : "", alergias: UI.texto("f_alergias"), condicoes: UI.texto("f_condicoes"), cirurgias: UI.texto("f_cirurgias"), plano: UI.texto("f_plano"), cartao: UI.texto("f_cartao"), sus: UI.texto("f_sus"), medico: UI.texto("f_medico"), obs: UI.texto("f_obs"),
+        contatos: ct.map((c, i) => ({ nome: UI.texto("c_n" + i), tel: UI.texto("c_t" + i) })).filter((c) => c.nome || c.tel), atualizadoEm: N.hoje(0) };
+      UI.fecharModal();
+      salvar("Ficha médica salva.");
+    };
+  }
+
   App.registrarAcoes({
-    "rapido-checkin": () => checkin(N.hoje(0)),
-    "checkin": (el) => checkin(el.dataset.data || N.hoje(0), el.dataset.foco),
-    "novo-habito": () => habito(null),
-    "editar-habito": (el) => habito(el.dataset.id),
-    "habito-modelos": () => modelos(),
-    "habito-modelo": (el) => { const x = BE.MODELOS[Number(el.dataset.i)]; if (x) habito(null, Object.assign({}, x, { dias: DIAS.slice(), inicio: N.hoje(0) })); },
-    "habito-alternar": (el) => alternarHabito(el.dataset.id, el.dataset.data),
-    "habito-quantidade": (el) => quantidadeHabito(el.dataset.id, el.dataset.data),
-    "habito-somar": (el) => {
-      const d = D(), h = BE.habito(d, el.dataset.id); if (!h) return;
-      const v = Math.max(0, BE.valorNoDia(d, h, el.dataset.data) + Number(el.dataset.v || 0));
-      definirValorHabito(h, el.dataset.data, N.arred(v, 2));
-      if (v >= Number(h.meta)) vibrar();
-      salvar(v >= Number(h.meta) ? `${h.emoji || "✅"} Meta de ${h.nome.toLowerCase()} batida!` : null);
-      if (redesenharQtd) redesenharQtd();
-    },
-    "habito-definir": (el) => {
-      const d = D(), h = BE.habito(d, el.dataset.id); if (!h) return;
-      const v = UI.numero("f_qv");
-      definirValorHabito(h, el.dataset.data, v && v > 0 ? v : 0);
-      UI.fecharModal();
-      salvar("Valor salvo.");
-    },
-    "habito-pausar": (el) => pausarHabito(el.dataset.id),
-    "novo-remedio": () => remedio(null),
-    "editar-remedio": (el) => remedio(el.dataset.id),
-    "dose-alternar": (el) => {
-      const d = D(), x = BE.dose(d, el.dataset.id, el.dataset.data, el.dataset.hora);
-      definirDose(el.dataset.id, el.dataset.data, el.dataset.hora, x && x.status === "Tomado" ? "Pendente" : "Tomado");
-    },
-    "dose-status": (el) => definirDose(el.dataset.id, el.dataset.data, el.dataset.hora, el.dataset.status),
-    "dose-extra": (el) => definirDose(el.dataset.id, N.hoje(0), N.horaAgora(), "Tomado", true),
-    "remedio-repor": (el) => repor(el.dataset.id),
-    "remedio-comprar": (el) => paraListaDeCompras(el.dataset.id),
-    "remedio-pausar": (el) => { const r = BE.remedio(D(), el.dataset.id); if (!r) return; r.ativo = r.ativo === false; salvar(r.ativo ? `${r.nome} reativado.` : `${r.nome} pausado.`); },
-    "rapido-jejum": () => jejum(),
-    "jejum": () => jejum(),
-    "jejum-encerrar": () => encerrarJejum(),
-    "editar-jejum": (el) => editarJejum(el.dataset.id)
+    "rapido-sinal": (el) => sinal(el && el.dataset.tipo, null, el && el.extra),
+    "medir-de-novo": (el) => sinal(el.dataset.tipo),
+    "editar-sinal": (el) => sinal(null, el.dataset.id),
+    "rapido-consulta": () => consulta(null), "nova-consulta": () => consulta(null), "ver-consulta": (el) => verConsulta(el.dataset.id), "editar-consulta": (el) => consulta(el.dataset.id),
+    "consulta-pergunta": (el) => { const c = SD.consulta(D(), el.dataset.id), p = c && c.perguntas[Number(el.dataset.i)]; if (!p) return; p.ok = !p.ok; el.setAttribute("aria-pressed", p.ok); el.querySelector(".check").classList.toggle("feito", p.ok); window.Armazenamento.salvarDados(D(), true); },
+    "consulta-retorno": (el) => { const c = SD.consulta(D(), el.dataset.id); if (c) consulta(null, { tipo: "Retorno", titulo: c.titulo, profissional: c.profissional, local: c.local, telefone: c.telefone, data: N.hoje(30) }); },
+    "consulta-agenda": (el) => { const c = SD.consulta(D(), el.dataset.id); if (c && window.Lembretes && window.Lembretes.exportarConsulta) window.Lembretes.exportarConsulta(c); },
+    "novo-exame": (el) => exame(null, el && el.dataset.nome ? { nome: el.dataset.nome } : null), "editar-exame": (el) => exame(el.dataset.id),
+    "nova-vacina": () => vacina(null), "editar-vacina": (el) => vacina(el.dataset.id),
+    "vacina-proxima": (el) => { const v = achar(D().vacinas, el.dataset.id); if (v) vacina(null, { nome: v.nome, dose: v.dose === "1ª dose" ? "2ª dose" : v.dose === "2ª dose" ? "3ª dose" : v.dose === "Anual" ? "Anual" : "Reforço", local: v.local }); },
+    "editar-ficha-medica": () => ficha()
   });
 
-  window.FormulariosSaude = { checkin, habito, modelos, alternarHabito, quantidadeHabito, remedio, definirDose, repor, jejum, encerrarJejum, editarJejum };
+  window.FormulariosSaude = { sinal, registrar, mostrarOrientacao, mm, consulta, verConsulta, exame, vacina, ficha };
 })();

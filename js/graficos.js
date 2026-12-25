@@ -1,188 +1,201 @@
 /**
  * graficos.js
  * -----------------------------------------------------------------------
- * Toda a comunicação com o Chart.js fica isolada aqui. As páginas só
- * chamam Graficos.renderX(idDoCanvas, dados).
+ * Gráficos em HTML e SVG, sem biblioteca. Cada função devolve o desenho
+ * pronto como texto, que entra direto no modelo da tela: herda as cores do
+ * tema, acompanha a largura sozinho, funciona na impressão e anima quando
+ * um valor muda.
  *
- * Regras de desenho (iguais em todos os gráficos):
- *   - um eixo Y só; linhas de 2px; grade discreta; tooltip em tudo
- *   - ciano = série principal; tracejado âmbar = meta
- *   - verde/vermelho/âmbar ficam reservados para status (feito/perdido/atenção)
- *   - categorias: ordem fixa ciano → violeta → laranja → azul (nunca ciclada
- *     além disso — o resto vira "Outros")
+ * As posições são em porcentagem. As linhas ficam num SVG que estica (com
+ * traço de espessura fixa) e tudo que é texto ou ponto é HTML por cima,
+ * então nada deforma.
+ *
+ * Regras de desenho:
+ *   - um eixo só; grade discreta; linha de 2 px; barras com topo de 4 px
+ *   - a série principal usa a cor da tela; a meta é uma linha tracejada
+ *     com o nome escrito ao lado, na cor do texto
+ *   - datas ficam na distância real entre elas (uma falha de duas semanas
+ *     aparece como falha)
+ *   - passar o dedo ou o mouse mostra os valores do ponto mais perto
  * -----------------------------------------------------------------------
  */
 (function (global) {
   "use strict";
 
-  // paleta no estilo dos apps de saúde; "cy" (cor principal dos gráficos)
-  // acompanha a cor da seção aberta (laranja em Alimentação, verde em Treino…)
-  // a cor principal vem da variável --marca (cor da seção ou a escolhida em Aparência)
-  const claro = () => document.documentElement.dataset.tema === "claro";
-  function corMarca() {
-    const v = document.body ? getComputedStyle(document.body).getPropertyValue("--marca").trim() : "";
-    return /^#[0-9a-f]{6}$/i.test(v) ? v : "#FF375F";
-  }
-  const CORES = {
-    get cy() { return corMarca(); },
-    up: "#30D158", down: "#FF453A", azul: "#0A84FF", vi: "#BF5AF2", acc: "#FF9F0A",
-    dim: "#8E8E93",
-    get grade() { return claro() ? "rgba(60,60,67,0.12)" : "rgba(142,142,147,0.16)"; },
-    get texto() { return claro() ? "#6C6C70" : "#8E8E93"; },
-    get painel() { return claro() ? "#FFFFFF" : "#1C1C1E"; }
-  };
-  const PALETA_CATEGORIAS = ["#FF9F0A", "#BF5AF2", "#30D158", "#0A84FF", "#8E8E93"];
+  const N = global.Nucleo;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, casas) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas == null ? 1 : casas });
+  const curta = (iso) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "");
+  const pc = (v) => (Math.round(v * 100) / 100) + "%";
 
-  const instancias = {};
-  function brl(v) { return (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
-  function fmtNum(v, casas) { return Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas == null ? 1 : casas }); }
-  function fonte(tam) { return { family: "-apple-system, 'Segoe UI', Roboto, Inter, sans-serif", size: tam || 11, weight: "600" }; }
-  function abreviaR(v) { return Math.abs(v) >= 1000 ? "R$ " + (v / 1000).toFixed(1).replace(".", ",") + "k" : "R$ " + Math.round(v); }
-  function dataCurta(iso) { return iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : ""; }
-
-  function destruir(id) { if (instancias[id]) { instancias[id].destroy(); delete instancias[id]; } }
-  function destruirTodos() { Object.keys(instancias).forEach(destruir); }
-  function ctxOf(id) { const el = document.getElementById(id); return el ? el.getContext("2d") : null; }
-  function tooltip(extra) {
-    return Object.assign({
-      backgroundColor: claro() ? "#FFFFFF" : "#2C2C2E", borderColor: claro() ? "#D1D1D6" : "#3A3A3C", borderWidth: 1, titleColor: claro() ? "#000000" : "#FFFFFF", bodyColor: claro() ? "#1C1C1E" : "#EBEBF5",
-      padding: 10, cornerRadius: 10, titleFont: fonte(11), bodyFont: fonte(11), displayColors: true, boxPadding: 4, mode: "index", intersect: false
-    }, extra || {});
-  }
-  function eixoX(extra) { return Object.assign({ grid: { display: false }, border: { display: false }, ticks: { color: CORES.texto, font: fonte(10.5), maxRotation: 0, autoSkipPadding: 12 } }, extra || {}); }
-  function eixoY(extra) { return Object.assign({ grid: { color: CORES.grade }, border: { display: false }, ticks: { color: CORES.texto, font: fonte(10.5), maxTicksLimit: 6 } }, extra || {}); }
-  function legenda(mostrar) { return { display: !!mostrar, labels: { color: CORES.texto, font: fonte(11), boxWidth: 10, boxHeight: 10, usePointStyle: true } }; }
-  function criar(id, config) {
-    const ctx = ctxOf(id);
-    if (!ctx || !global.Chart) return null;
-    destruir(id);
-    instancias[id] = new global.Chart(ctx, config);
-    return instancias[id];
-  }
-  function gradiente(ctx, cor) {
-    const g = ctx.createLinearGradient(0, 0, 0, 240);
-    g.addColorStop(0, cor + "44"); g.addColorStop(1, cor + "00");
-    return g;
-  }
-  const BASE = { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: "index", intersect: false } };
+  // categorias: ordem fixa, separáveis também por quem não distingue verde de vermelho
+  const CORES = { marca: "var(--marca)", ok: "var(--ok)", aviso: "var(--aviso)", ruim: "var(--ruim)", info: "var(--info)", neutro: "var(--dim)" };
+  const CATEGORIAS = ["var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"];
 
   // ---------------------------------------------------------------------
-  // linha de uma métrica ao longo do tempo (peso, gordura, cintura…)
-  // pontos: [{data, valor}] · opc: {un, cor, meta, rotulo, casas}
+  // eixo com números redondos
   // ---------------------------------------------------------------------
-  function renderMetrica(id, pontos, opc) {
-    opc = opc || {};
-    const ctx = ctxOf(id);
-    if (!ctx) return;
-    const cor = opc.cor || CORES.cy;
-    const un = opc.un ? " " + opc.un : "";
-    const ds = [{
-      label: opc.rotulo || "Valor", data: pontos.map((p) => p.valor), borderColor: cor, backgroundColor: gradiente(ctx, cor),
-      fill: true, tension: 0.3, borderWidth: 2, pointRadius: pontos.length > 40 ? 0 : 3, pointHoverRadius: 5,
-      pointBackgroundColor: cor, pointBorderColor: CORES.painel, pointBorderWidth: 2, spanGaps: true
-    }];
-    if (opc.meta != null) ds.push({ label: "Meta", data: pontos.map(() => opc.meta), borderColor: CORES.acc, borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false });
-    criar(id, {
-      type: "line",
-      data: { labels: pontos.map((p) => dataCurta(p.data)), datasets: ds },
-      options: Object.assign({}, BASE, {
-        plugins: { legend: legenda(opc.meta != null), tooltip: tooltip({ callbacks: { label: (c) => " " + c.dataset.label + ": " + fmtNum(c.parsed.y, opc.casas) + un } }) },
-        scales: { x: eixoX(), y: eixoY({ ticks: { color: CORES.texto, font: fonte(10.5), maxTicksLimit: 6, callback: (v) => fmtNum(v, 1) + un } }) }
-      })
-    });
+  function escala(min, max, o) {
+    o = o || {};
+    if (o.zero) min = Math.min(0, min);
+    if (min === max) { const f = Math.abs(min) * 0.05 || 1; min -= o.zero ? 0 : f; max += f; }
+    const n = o.marcas || 4, bruto = (max - min) / n, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+    const passo = o.passo || [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= bruto) || bruto;
+    const a = o.min != null ? o.min : Math.floor(min / passo + 1e-9) * passo, b = o.max != null ? o.max : Math.ceil(max / passo - 1e-9) * passo;
+    const marcas = [];
+    for (let v = a; v <= b + passo * 1e-6; v += passo) marcas.push(N.arred(v, 6));
+    return { a, b, marcas, y: (v) => ((v - a) / (b - a || 1)) * 100 };
+  }
+  // rótulos do eixo X que cabem sem encostar, contados a partir do mais recente
+  const PX_LETRA = 7.3, PX_GRAFICO = 270; // largura média de um caractere e do menor gráfico (celular)
+  function rotulosX(lista, x, quantos) {
+    const n = lista.length;
+    if (!n) return "";
+    const larg = (Math.max.apply(null, lista.map((t) => String(t).length)) * PX_LETRA * 100) / PX_GRAFICO + 2;
+    const lado = (p) => (p < larg / 2 ? "ini" : p > 100 - larg / 2 ? "fim" : "");
+    const meio = n > 1 ? (x(n - 1) - x(0)) / (n - 1) : 100;
+    let passo = Math.max(1, Math.ceil(n / (quantos || 5)));
+    while (passo < n && meio * passo < larg) passo++;
+    const out = [];
+    let livre = 101;
+    for (let i = n - 1; i >= 0; i -= passo) {
+      const p = x(i), l = lado(p), fim = l === "ini" ? p + larg : l === "fim" ? p : p + larg / 2;
+      if (fim > livre) continue;
+      livre = fim - larg;
+      out.unshift(`<span style="left:${pc(p)}"${l ? ` class="${l}"` : ""}>${esc(lista[i])}</span>`);
+    }
+    return out.join("");
+  }
+  // num eixo de tempo, datas igualmente espaçadas (não importa em que dias há registro)
+  function rotulosTempo(d0, total, quantos) {
+    const k = Math.min(quantos || 4, total + 1);
+    if (k < 2) return `<span style="left:50%">${curta(d0)}</span>`;
+    return Array.from({ length: k }, (_, i) => { const dia = Math.round((i * total) / (k - 1)); return `<span style="left:${pc((dia / total) * 100)}"${i ? (i === k - 1 ? ' class="fim"' : "") : ' class="ini"'}>${curta(N.addDias(d0, dia))}</span>`; }).join("");
+  }
+  function moldura(o) {
+    const { esc: e, dados, corpo, eixoX, legenda, resumo, casas, altura, classe } = o;
+    const fy = o.fmtY || ((v) => fmt(v, v % 1 ? Math.max(1, casas || 1) : 0));
+    const rot = e.marcas.map((v) => fy(v)), larg = Math.max.apply(null, rot.map((t) => t.length));
+    return `<figure class="gr ${classe || ""}" data-gr="${esc(JSON.stringify(dados))}" style="--h:${altura || 190}px">
+      ${legenda || ""}
+      <div class="gr-corpo"><div class="gr-y" aria-hidden="true" style="width:${(larg * 0.56 + 0.2).toFixed(2)}em">${e.marcas.map((v, i) => `<span style="bottom:${pc(e.y(v))}">${rot[i]}</span>`).join("")}</div>
+      <div class="gr-area">${e.marcas.map((v, i) => `<i class="gr-grade${i ? "" : " base"}" style="bottom:${pc(e.y(v))}"></i>`).join("")}${corpo}<i class="gr-cursor"></i></div>
+      <div class="gr-x" aria-hidden="true">${eixoX}</div></div>
+      <figcaption class="so-leitor">${esc(resumo)}</figcaption></figure>`;
+  }
+  const linhaMeta = (e, v, rot) => (v == null || v < e.a || v > e.b ? "" : `<i class="gr-meta" style="bottom:${pc(e.y(v))}">${rot ? `<b>${esc(rot)}</b>` : ""}</i>`);
+  function legendaDe(series, meta) {
+    return `<div class="gr-leg">${series.map((s) => `<span><i class="${s.tracejado ? "trac" : ""}" style="--c:${s.cor}"></i>${esc(s.nome)}</span>`).join("")}${meta ? `<span><i class="l-meta"></i>${esc(meta)}</span>` : ""}</div>`;
   }
 
-  // várias linhas no mesmo eixo (ex.: braço direito × esquerdo)
-  // series: [{nome, cor, pontos:[{data, valor}]}]
-  function renderMultiplas(id, series, opc) {
-    opc = opc || {};
-    const un = opc.un ? " " + opc.un : "";
-    const datas = [];
-    series.forEach((s) => s.pontos.forEach((p) => { if (datas.indexOf(p.data) === -1) datas.push(p.data); }));
-    datas.sort();
-    const ds = series.map((s, i) => {
-      const m = {}; s.pontos.forEach((p) => { m[p.data] = p.valor; });
-      const cor = s.cor || PALETA_CATEGORIAS[i];
-      return { label: s.nome, data: datas.map((x) => m[x] == null ? null : m[x]), borderColor: cor, backgroundColor: cor, fill: false, tension: 0.3, borderWidth: 2,
-        pointRadius: 3, pointBorderColor: CORES.painel, pointBorderWidth: 2, spanGaps: true, borderDash: s.tracejado ? [5, 5] : undefined };
-    });
-    criar(id, {
-      type: "line",
-      data: { labels: datas.map(dataCurta), datasets: ds },
-      options: Object.assign({}, BASE, {
-        plugins: { legend: legenda(ds.length > 1), tooltip: tooltip({ callbacks: { label: (c) => " " + c.dataset.label + ": " + (c.parsed.y == null ? "—" : fmtNum(c.parsed.y, opc.casas) + un) } }) },
-        scales: { x: eixoX(), y: eixoY({ min: opc.min, max: opc.max, ticks: { color: CORES.texto, font: fonte(10.5), maxTicksLimit: 6, stepSize: opc.passo, callback: (v) => fmtNum(v, 1) + un } }) }
-      })
-    });
+  // ---------------------------------------------------------------------
+  // linhas no tempo. series: [{ nome, cor, pontos:[{data, valor}], tracejado }]
+  // o: { un, casas, meta, metaRot, metas:[{v, rot}], altura, min, max, passo, faixa:[a,b], area }
+  // ---------------------------------------------------------------------
+  function linhas(series, o) {
+    o = o || {};
+    const datas = Array.from(new Set(series.reduce((l, s) => l.concat(s.pontos.map((p) => p.data)), []))).sort();
+    if (!datas.length) return "";
+    const d0 = datas[0], total = Math.max(1, N.diasEntre(d0, datas[datas.length - 1]));
+    const x = (data) => (datas.length === 1 ? 50 : (N.diasEntre(d0, data) / total) * 100);
+    const vals = series.reduce((l, s) => l.concat(s.pontos.map((p) => p.valor)), []);
+    const metas = o.metas || (o.meta != null ? [{ v: o.meta, rot: o.metaRot || "meta " + fmt(o.meta, o.casas) + Nucleo.unid(o.un) }] : []);
+    metas.forEach((m) => vals.push(m.v));
+    const e = escala(Math.min.apply(null, vals), Math.max.apply(null, vals), { min: o.min, max: o.max, passo: o.passo, marcas: o.marcas });
+    const un = Nucleo.unid(o.un);
+    const corpo = series.map((s, i) => {
+      const cor = s.cor || (series.length === 1 ? CORES.marca : CATEGORIAS[i]);
+      const pts = s.pontos.map((p) => [x(p.data), 100 - e.y(p.valor)]);
+      const cam = pts.map((p, k) => (k ? "L" : "M") + p[0].toFixed(2) + " " + p[1].toFixed(2)).join("");
+      const area = series.length === 1 && o.area !== false && pts.length > 1 ? `<path class="gr-fill" d="${cam}L${pts[pts.length - 1][0].toFixed(2)} 100L${pts[0][0].toFixed(2)} 100Z"/>` : "";
+      const ult = s.pontos[s.pontos.length - 1];
+      return `<svg class="gr-svg" viewBox="0 0 100 100" preserveAspectRatio="none" style="--c:${cor}" aria-hidden="true">${area}<path class="gr-linha${s.tracejado ? " trac" : ""}" d="${cam}"/></svg>` +
+        (s.pontos.length <= 16 ? s.pontos.map((p) => `<i class="gr-ponto" style="--c:${cor};left:${pc(x(p.data))};bottom:${pc(e.y(p.valor))}"></i>`).join("") : ult ? `<i class="gr-ponto" style="--c:${cor};left:${pc(x(ult.data))};bottom:${pc(e.y(ult.valor))}"></i>` : "");
+    }).join("");
+    const faixa = o.faixa ? `<i class="gr-faixa" style="bottom:${pc(N.limitar(e.y(o.faixa[0]), 0, 100))};height:${pc(N.limitar(e.y(o.faixa[1]), 0, 100) - N.limitar(e.y(o.faixa[0]), 0, 100))}"></i>` : "";
+    const dados = { x: datas.map((d) => N.arred(x(d), 2)), r: datas.map(curta), u: un, c: o.casas == null ? 1 : o.casas,
+      s: series.map((s, i) => { const m = {}; s.pontos.forEach((p) => { m[p.data] = p.valor; }); return { n: s.nome, c: s.cor || (series.length === 1 ? CORES.marca : CATEGORIAS[i]), v: datas.map((d) => (m[d] == null ? null : N.arred(m[d], 3))) }; }) };
+    const p0 = series[0].pontos;
+    return moldura({ esc: e, dados, corpo: faixa + corpo + metas.map((m) => linhaMeta(e, m.v, m.rot)).join(""), casas: o.casas, altura: o.altura, classe: o.classe,
+      eixoX: datas.length === 1 ? rotulosTempo(d0, 0) : rotulosTempo(d0, total, o.rotulos), legenda: series.length > 1 ? legendaDe(series.map((s, i) => ({ nome: s.nome, cor: s.cor || CATEGORIAS[i], tracejado: s.tracejado }))) : "",
+      resumo: `${o.titulo || series.map((s) => s.nome).join(", ")}: de ${fmt(p0[0].valor, o.casas)}${un} em ${curta(p0[0].data)} a ${fmt(p0[p0.length - 1].valor, o.casas)}${un} em ${curta(p0[p0.length - 1].data)}.` });
+  }
+  function linha(pontos, o) { o = o || {}; return linhas([{ nome: o.nome || "Valor", cor: o.cor, pontos }], o); }
+
+  // ---------------------------------------------------------------------
+  // barras. itens: [{ r: rótulo, v: valor | [v1, v2…] }] (vários valores = empilhado)
+  // o: { series:[{nome, cor}], un, casas, meta, metaRot, altura, fmtY, agrupado }
+  // ---------------------------------------------------------------------
+  function barras(itens, o) {
+    o = o || {};
+    if (!itens.length) return "";
+    const series = o.series || [{ nome: o.nome || "Valor", cor: CORES.marca }];
+    const vals = (i) => (Array.isArray(i.v) ? i.v : [i.v]).map((v) => Number(v) || 0);
+    const topo = itens.map((i) => (o.agrupado ? Math.max.apply(null, vals(i)) : N.soma(vals(i))));
+    const e = escala(0, Math.max.apply(null, topo.concat(o.meta || 0, 0.0001)), { zero: true, passo: o.passo, marcas: o.marcas });
+    const n = itens.length, un = Nucleo.unid(o.un), x = (i) => ((i + 0.5) / n) * 100;
+    const corpo = `<div class="gr-barras${o.agrupado ? " agrupado" : ""}${n > 24 ? " finas" : ""}">${itens.map((i, k) => `<div class="gr-col">${vals(i).map((v, j) => (v > 0 ? `<i style="--c:${i.cor || series[j].cor};height:${pc(e.y(v))}"></i>` : o.agrupado ? `<i style="height:0"></i>` : "")).reverse().join("")}</div>`).join("")}</div>`;
+    const dados = { x: itens.map((_, i) => N.arred(x(i), 2)), r: itens.map((i) => i.t || i.r), u: un, c: o.casas == null ? 1 : o.casas, m: o.moeda ? 1 : 0,
+      s: series.map((s, j) => ({ n: s.nome, c: s.cor, v: itens.map((i) => { const v = vals(i)[j]; return i.v == null ? null : N.arred(v, 3); }) })) };
+    const media = N.media(topo);
+    return moldura({ esc: e, dados, corpo: corpo + linhaMeta(e, o.meta), casas: o.casas, altura: o.altura, fmtY: o.fmtY, classe: "gr-b " + (o.classe || ""),
+      eixoX: rotulosX(itens.map((i) => i.r), x, o.rotulos || Math.min(n, 7)), legenda: series.length > 1 || o.meta != null ? legendaDe(series.length > 1 ? series : [], o.meta != null ? o.metaRot || "meta " + fmt(o.meta, o.casas) + un : "") : "",
+      resumo: `${o.titulo || series[0].nome}: ${n} barras, média de ${fmt(media, o.casas)}${un}, maior ${fmt(Math.max.apply(null, topo), o.casas)}${un}.` });
   }
 
-  // barras por dia com linha de meta (calorias, água…)
-  // itens: [{rotulo, valor}] · opc: {meta, un, cor}
-  function renderBarrasMeta(id, itens, opc) {
-    opc = opc || {};
-    const un = opc.un ? " " + opc.un : "";
-    const ds = [{ type: "bar", label: opc.rotulo || "Consumido", data: itens.map((i) => i.valor), backgroundColor: (opc.cor || CORES.cy) + "B3", borderRadius: 4, borderSkipped: "bottom", maxBarThickness: 28 }];
-    if (opc.meta) ds.push({ type: "line", label: "Meta", data: itens.map(() => opc.meta), borderColor: CORES.acc, borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false });
-    criar(id, {
-      type: "bar",
-      data: { labels: itens.map((i) => i.rotulo), datasets: ds },
-      options: Object.assign({}, BASE, {
-        plugins: { legend: legenda(!!opc.meta), tooltip: tooltip({ callbacks: { label: (c) => " " + c.dataset.label + ": " + fmtNum(c.parsed.y, opc.casas || 0) + un } }) },
-        scales: { x: eixoX(), y: eixoY({ beginAtZero: true }) }
-      })
-    });
+  // uma tira de quadradinhos por medida, um por dia: legível onde três linhas se cruzariam o tempo todo.
+  // ls: [{ nome, cor, pontos: [{data, valor}], nomes: ["", "Muito mal", …] }] · o: { ini, fim, max }
+  function tiras(ls, o) {
+    const dias = N.intervalo(o.ini, o.fim), n = dias.length, max = o.max || 5;
+    const linhasT = ls.map((s) => { const m = {}; s.pontos.forEach((p) => { m[p.data] = p.valor; }); return Object.assign({ v: dias.map((d) => (m[d] == null ? null : m[d])), media: N.media(s.pontos, (p) => p.valor) }, s); });
+    const dados = { x: dias.map((_, i) => N.arred(((i + 0.5) / n) * 100, 2)), r: dias.map(curta), u: "", c: 0, s: linhasT.map((s) => ({ n: s.nome, c: s.cor, v: s.v, t: s.nomes })) };
+    return `<figure class="gr gr-tiras" data-gr="${esc(JSON.stringify(dados))}"><div class="gr-area">${linhasT.map((s) => `<div class="gr-tnome"><span>${esc(s.nome)}</span><b>${s.media == null ? "" : `média ${fmt(s.media, 1)}`}</b></div><div class="gr-tcels" style="--c:${s.cor}">${s.v.map((v) => `<i${v == null ? ' class="sem"' : ` style="--p:${Math.round((v / max) * 100)}%"`}></i>`).join("")}</div>`).join("")}<i class="gr-cursor"></i></div>
+      <div class="gr-x" aria-hidden="true">${rotulosTempo(dias[0], n - 1, 4)}</div><figcaption class="so-leitor">${esc(linhasT.map((s) => `${s.nome}: média ${s.media == null ? "sem registros" : fmt(s.media, 1)} de ${max}`).join(". "))}.</figcaption></figure>`;
   }
 
-  // treinos por semana: realizados (verde) × perdidos (vermelho), empilhados
-  function renderTreinosSemana(id, serie) {
-    criar(id, {
-      type: "bar",
-      data: {
-        labels: serie.map((s) => s.rotulo),
-        datasets: [
-          { label: "Realizados", data: serie.map((s) => s.realizados), backgroundColor: CORES.up + "CC", borderRadius: 4, maxBarThickness: 26, borderColor: CORES.painel, borderWidth: { top: 2 } },
-          { label: "Perdidos", data: serie.map((s) => s.perdidos), backgroundColor: CORES.down + "99", borderRadius: 4, maxBarThickness: 26 }
-        ]
-      },
-      options: Object.assign({}, BASE, {
-        plugins: { legend: legenda(true), tooltip: tooltip() },
-        scales: { x: eixoX({ stacked: true }), y: eixoY({ stacked: true, beginAtZero: true, ticks: { stepSize: 1, color: CORES.texto, font: fonte(10.5) } }) }
-      })
-    });
+  // barra única dividida em partes (macros, categorias de gasto)
+  // itens: [{ nome, valor, cor }] · fmtV: como escrever o valor
+  function partes(itens, fmtV) {
+    const tot = N.soma(itens, (i) => i.valor);
+    if (!tot) return "";
+    return `<div class="gr-partes"><div class="gr-tira">${itens.map((i, k) => `<i style="flex:${(i.valor / tot).toFixed(4)};--c:${i.cor || CATEGORIAS[Math.min(k, 4)]}"></i>`).join("")}</div>
+      <ul class="gr-lista">${itens.map((i, k) => `<li><i style="--c:${i.cor || CATEGORIAS[Math.min(k, 4)]}"></i><span>${esc(i.nome)}</span><b>${Math.round((i.valor / tot) * 100)}%</b>${fmtV ? `<small>${fmtV(i.valor)}</small>` : ""}</li>`).join("")}</ul></div>`;
   }
 
-  // rosca (macros, categorias de gasto…) — itens: [{nome, valor, cor?}]
-  function renderRosca(id, itens, formatador) {
-    const fmt = formatador || ((v) => v);
-    criar(id, {
-      type: "doughnut",
-      data: { labels: itens.map((i) => i.nome), datasets: [{ data: itens.map((i) => i.valor), backgroundColor: itens.map((i, k) => i.cor || PALETA_CATEGORIAS[Math.min(k, PALETA_CATEGORIAS.length - 1)]), borderColor: CORES.painel, borderWidth: 2, hoverOffset: 4 }] },
-      options: { responsive: false, cutout: "72%", animation: { duration: 250 }, plugins: { legend: { display: false }, tooltip: tooltip({ mode: "nearest", intersect: true, callbacks: { label: (c) => " " + c.label + ": " + fmt(c.parsed) } }) } }
-    });
+  // linha pequena, sem eixo, para acompanhar um número
+  function faisca(valores, o) {
+    o = o || {};
+    const v = valores.filter((x) => x != null);
+    if (v.length < 2) return "";
+    const a = Math.min.apply(null, v), b = Math.max.apply(null, v), f = b - a || 1;
+    const p = v.map((y, i) => [(i / (v.length - 1)) * 100, 92 - ((y - a) / f) * 84]);
+    return `<svg class="faisca" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"${o.cor ? ` style="--c:${o.cor}"` : ""}><path class="gr-linha" d="${p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("")}"/></svg>`;
   }
 
-  // gasto real × estimado por mês
-  function renderGastosMes(id, serie) {
-    criar(id, {
-      type: "bar",
-      data: {
-        labels: serie.map((s) => s.rotulo),
-        datasets: [
-          { label: "Pago", data: serie.map((s) => s.gasto), backgroundColor: CORES.cy + "CC", borderRadius: 4, maxBarThickness: 22 },
-          { label: "Estimado", data: serie.map((s) => s.estimado), backgroundColor: CORES.vi + "80", borderRadius: 4, maxBarThickness: 22 }
-        ]
-      },
-      options: Object.assign({}, BASE, {
-        plugins: { legend: legenda(true), tooltip: tooltip({ callbacks: { label: (c) => " " + c.dataset.label + ": " + brl(c.parsed.y) } }) },
-        scales: { x: eixoX(), y: eixoY({ beginAtZero: true, ticks: { color: CORES.texto, font: fonte(10.5), maxTicksLimit: 6, callback: abreviaR } }) }
-      })
-    });
+  // ---------------------------------------------------------------------
+  // valores do ponto mais perto do dedo (ou do mouse)
+  // ---------------------------------------------------------------------
+  let dica = null;
+  function fechar() { if (!dica) return; dica.classList.remove("on"); document.querySelectorAll(".gr.vendo").forEach((g) => g.classList.remove("vendo")); }
+  function mostrar(g, clientX) {
+    const area = g.querySelector(".gr-area");
+    let d = g._dados; if (!d || g._txt !== g.dataset.gr) { try { d = g._dados = JSON.parse(g.dataset.gr); g._txt = g.dataset.gr; } catch (e) { return; } }
+    const r = area.getBoundingClientRect(), p = ((clientX - r.left) / r.width) * 100;
+    let i = 0; d.x.forEach((v, k) => { if (Math.abs(v - p) < Math.abs(d.x[i] - p)) i = k; });
+    if (!dica) { dica = document.createElement("div"); dica.className = "gr-dica"; document.body.appendChild(dica); }
+    const val = (v, s) => (v == null ? "sem registro" : s.t ? s.t[v] || v : d.m ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : fmt(v, d.c) + d.u);
+    dica.innerHTML = `<small>${esc(d.r[i])}</small>${d.s.map((s) => `<span><i style="--c:${s.c}"></i>${d.s.length > 1 ? esc(s.n) + " " : ""}<b>${val(s.v[i], s)}</b></span>`).join("")}`;
+    dica.classList.add("on");
+    document.querySelectorAll(".gr.vendo").forEach((x) => { if (x !== g) x.classList.remove("vendo"); });
+    g.classList.add("vendo");
+    g.querySelector(".gr-cursor").style.left = d.x[i] + "%";
+    const w = dica.offsetWidth, cx = r.left + (r.width * d.x[i]) / 100;
+    dica.style.left = Math.max(8, Math.min(global.innerWidth - w - 8, cx - w / 2)) + "px";
+    dica.style.top = Math.max(8, r.top - dica.offsetHeight - 8) + "px";
   }
+  document.addEventListener("pointermove", (e) => { const a = e.target.closest && e.target.closest(".gr-area"); if (a) mostrar(a.closest(".gr"), e.clientX); else fechar(); }, { passive: true });
+  document.addEventListener("pointerdown", (e) => { const a = e.target.closest && e.target.closest(".gr-area"); if (a) mostrar(a.closest(".gr"), e.clientX); else fechar(); }, { passive: true });
+  global.addEventListener("scroll", fechar, { passive: true });
 
-  // evolução da carga de um exercício — pontos: [{data, carga}]
-  function renderCarga(id, pontos) {
-    renderMetrica(id, pontos.map((p) => ({ data: p.data, valor: p.carga })), { un: "kg", rotulo: "Carga máxima", casas: 1 });
-  }
-
-  global.Graficos = { CORES, PALETA_CATEGORIAS, destruir, destruirTodos, renderMetrica, renderMultiplas, renderBarrasMeta, renderTreinosSemana, renderRosca, renderGastosMes, renderCarga };
+  global.Graficos = { CORES, CATEGORIAS, linha, linhas, barras, tiras, partes, faisca, escala };
 })(window);

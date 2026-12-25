@@ -1,115 +1,93 @@
 /**
- * paginas/relatorios.js — relatório diário/semanal/mensal/trimestral
- * (comparado ao período anterior), exportação (PDF, CSV, Excel) e, no fim,
- * todos os insights. Os alertas ficam no sino.
+ * paginas/relatorios.js — o período em números (dia, semana, mês ou
+ * trimestre), comparado ao anterior, e as observações do app. Exporta em
+ * PDF, Excel ou CSV e monta o resumo para levar a uma consulta.
  */
 (function () {
   "use strict";
 
-  const N = window.Nucleo, UI = window.UI, R = window.Relatorios, I = window.Insights, G = window.Graficos, App = window.App;
+  const N = window.Nucleo, UI = window.UI, R = window.Relatorios, I = window.Insights, G = window.Graficos, BE = window.BemEstar, App = window.App;
   const esc = UI.esc;
   const st = App.estado.relatorios = { tipo: "semanal", ancora: N.hoje(0) };
   let ultimo = null; // último relatório gerado (para exportar)
+  const ABAS = [{ k: "resumo", r: "Resumo" }, { k: "insights", r: "Observações" }];
+  const usa = (d, k) => window.Areas.area(d, k);
 
-  function comparar(atual, anterior, menorMelhor, fmt) {
-    if (atual == null || anterior == null || !anterior) return "";
-    const p = ((atual - anterior) / Math.abs(anterior)) * 100;
-    if (Math.abs(p) < 0.5) return `<span class="dim">igual ao período anterior</span>`;
-    return UI.deltaPill(UI.sinal(p, 0, "%"), menorMelhor == null ? null : menorMelhor ? p < 0 : p > 0) + ` <span class="dim">vs anterior${fmt ? " (" + fmt(anterior) + ")" : ""}</span>`;
+  // diferença para o período anterior. bom: +1 mais é melhor, −1 menos é melhor, 0 neutro
+  function comp(atual, ant, bom, casas) {
+    if (atual == null || ant == null || !ant) return "";
+    const p = ((atual - ant) / Math.abs(ant)) * 100;
+    if (Math.abs(p) < 1) return "igual ao anterior";
+    return `<span class="${!bom ? "" : p * bom > 0 ? "up" : "acc"}">${UI.sinal(p, 0, "%")}</span>`;
+  }
+  // linhas { r, v, c, s } de cada assunto: usadas na tela e no PDF
+  function secoes(d, r) {
+    const n = r.nutricao, mt = r.metas, a = r.anterior, b = r.bem, S = [], nf = UI.numAuto;
+    const sec = (titulo, linhas) => { const l = linhas.filter((x) => x && x.v != null && x.v !== ""); if (l.length) S.push({ titulo, linhas: l }); };
+    if (usa(d, "evolucao")) sec("Corpo", [
+      r.peso && { r: "Peso médio", v: UI.kg(r.peso.media), s: `${r.peso.registros} ${UI.plural(r.peso.registros, "pesagem", "pesagens")}` },
+      r.peso && r.peso.delta != null && { r: "Mudança no período", v: UI.sinal(r.peso.delta, 1, "kg"), s: `${UI.dataCurta(r.peso.inicio.data)} a ${UI.dataCurta(r.peso.fim.data)}` },
+      r.massa && { r: "Massa muscular", v: UI.kg(r.massa.fim.valor), s: r.massa.delta != null ? UI.sinal(r.massa.delta, 1, "kg") : "" }, r.gordura && { r: "Gordura corporal", v: UI.num(r.gordura.fim.valor, 1) + "%", s: r.gordura.delta != null ? UI.sinal(r.gordura.delta, 1) + " pontos" : "" }
+    ].concat(r.medidas.map((m) => ({ r: m.metrica.rotulo, v: UI.num(m.fim.valor, 1) + N.unid(m.metrica.un), s: m.delta != null ? UI.sinal(m.delta, 1, m.metrica.un === "%" ? "pontos" : m.metrica.un) : "" }))));
+    sec("Saúde", [
+      usa(d, "sinais") && r.pressao && { r: "Pressão média", v: `${Math.round(r.pressao.s)}/${Math.round(r.pressao.d)}`, s: `${r.pressao.n} ${UI.plural(r.pressao.n, "medida", "medidas")}, maior ${r.pressao.max.valor}/${r.pressao.max.valor2}` },
+      usa(d, "sinais") && r.glicemia && { r: "Glicemia média", v: `${nf(r.glicemia.media, 0)} mg/dL`, s: `de ${r.glicemia.min} a ${r.glicemia.max}, ${r.glicemia.n} ${UI.plural(r.glicemia.n, "medida", "medidas")}` },
+      usa(d, "remedios") && b.adesao.pct != null && { r: "Doses tomadas", v: UI.pct(b.adesao.pct), s: `${b.adesao.tomadas} de ${b.adesao.previstas}`, c: comp(b.adesao.pct, a.bem.adesao.pct, 1) },
+      usa(d, "checkin") && b.sono.media != null && { r: "Sono por noite", v: BE.fmtHoras(b.sono.media), s: `${b.sono.dias} ${UI.plural(b.sono.dias, "noite", "noites")}`, c: comp(b.sono.media, a.bem.sono.media, 1) },
+      usa(d, "checkin") && b.humor.media != null && { r: "Humor médio", v: `${nf(b.humor.media, 1)} de 5`, s: BE.nivel("humor", b.humor.media).r.toLowerCase(), c: comp(b.humor.media, a.bem.humor.media, 1) },
+      usa(d, "checkin") && b.passos.media != null && { r: "Passos por dia", v: nf(b.passos.media, 0), c: comp(b.passos.media, a.bem.passos.media, 1) },
+      usa(d, "habitos") && b.habitos.pct != null && { r: "Hábitos cumpridos", v: UI.pct(b.habitos.pct), s: `${b.habitos.cumpridos} de ${b.habitos.previstos}`, c: comp(b.habitos.pct, a.bem.habitos.pct, 1) }
+    ]);
+    if (usa(d, "academia") && (r.treinos.realizados || r.treinos.perdidos)) sec("Treino", [{ r: "Treinos feitos", v: String(r.treinos.realizados), s: r.treinos.perdidos ? `${r.treinos.perdidos} ${UI.plural(r.treinos.perdidos, "perdido", "perdidos")}` : "", c: comp(r.treinos.realizados, a.realizados, 1) }, r.treinos.taxa != null && { r: "Presença", v: UI.pct(r.treinos.taxa) }, r.volume && { r: "Peso levantado", v: nf(r.volume, 0) + " kg" }]);
+    if (usa(d, "alimentacao") && n.kcal.media != null) sec("Alimentação, por dia", [{ r: "Calorias", v: nf(n.kcal.media, 0) + " kcal", s: `${n.kcal.dias} ${UI.plural(n.kcal.dias, "dia", "dias")} com registro${mt.kcal ? `, meta ${nf(mt.kcal, 0)}` : ""}`, c: comp(n.kcal.media, a.kcal, 0) },
+      { r: "Proteína", v: nf(n.proteina.media, 0) + " g", s: mt.proteina ? `meta ${nf(mt.proteina, 0)} g` : "", c: comp(n.proteina.media, a.proteina, 1) }, { r: "Carboidratos", v: nf(n.carbo.media, 0) + " g" }, { r: "Gorduras", v: nf(n.gordura.media, 0) + " g" }, { r: "Fibras", v: nf(n.fibra.media, 0) + " g" }]);
+    if (n.agua.media != null) sec("Água", [{ r: "Média por dia", v: UI.litros(n.agua.media), s: mt.agua ? `meta ${UI.litros(mt.agua)}` : "", c: comp(n.agua.media, a.agua, 1) }]);
+    if (usa(d, "compras") && (r.gastos || r.comprados.length)) sec("Mercado", [{ r: "Gastos", v: UI.brl(r.gastos), s: `${r.comprados.length} ${UI.plural(r.comprados.length, "item", "itens")}`, c: comp(r.gastos, a.gastos, -1) }, r.custoComido.refeicoes && { r: "Custo do que foi comido", v: UI.brl(r.custoComido.total), s: "estimado pelos preços cadastrados" }].concat(r.gastoPorCategoria.slice(0, 5).map((x) => ({ r: x.nome, v: UI.brl(x.valor) }))));
+    return S;
   }
 
-  function relatorio(d) {
-    const r = ultimo = R.gerar(d, st.tipo, st.ancora);
-    const p = r.periodo, n = r.nutricao, mt = r.metas;
-    const futuro = p.ini > N.hoje(0);
-    const nav = `<div class="nav-data"><button class="btn pequeno" data-acao="rel-nav" data-delta="-1" aria-label="Período anterior">‹</button><span class="nav-rotulo">${esc(p.rotulo)}</span><button class="btn pequeno" data-acao="rel-nav" data-delta="1" aria-label="Próximo período">›</button><button class="btn pequeno" data-acao="rel-nav" data-hoje="1">Atual</button></div>`;
-    const exp = `<div class="exportar"><span class="dim">Exportar relatório:</span>
-      <button class="btn pequeno" data-acao="rel-pdf" title="Abre a impressão — escolha “Salvar como PDF”">${UI.svg("download")}PDF</button>
-      <button class="btn pequeno" data-acao="rel-csv">${UI.svg("download")}CSV</button>
-      <button class="btn pequeno" data-acao="rel-xlsx">${UI.svg("download")}Excel</button></div>`;
-    const pesoTxt = r.peso ? UI.kg(r.peso.media) : UI.SEM_DADOS;
-    const kcalSub = n.kcal.media != null ? `${n.kcal.dias} ${UI.plural(n.kcal.dias, "dia", "dias")} com registro${mt.kcal ? " · meta " + UI.numAuto(mt.kcal, 0) : ""}` : "";
-    const secao = (titulo, kpis) => `<div class="sechead">${titulo}</div><div class="kpi-row">${kpis.join("")}</div>`;
-    const html = `
-      <div class="barra-ferramentas">${UI.abas(Object.keys(R.TIPOS).map((k) => ({ k, r: R.TIPOS[k] })), st.tipo, "rel-tipo", "abas-sec")}${nav}</div>
-      <div class="barra-ferramentas">${exp}</div>
-      <div class="so-impressao"><h1>Meu Controle — Relatório ${R.TIPOS[st.tipo].toLowerCase()}</h1><p>${esc(p.rotulo)} (${UI.dataBR(p.ini)} a ${UI.dataBR(p.fim)}) · gerado em ${new Date().toLocaleString("pt-BR")}</p></div>
-      ${futuro ? `<div class="vazio"><p>Este período ainda não começou.</p></div>` : `
-      ${secao("CORPO", [
-        UI.kpi({ rotulo: "Peso médio", valor: pesoTxt, sub: r.peso ? r.peso.registros + " " + UI.plural(r.peso.registros, "pesagem", "pesagens") : "", delta: r.peso ? comparar(r.peso.media, r.anterior.pesoMedio, null, UI.kg) : "" }),
-        UI.kpi({ rotulo: "Variação de peso", valor: r.peso && r.peso.delta != null ? UI.sinal(r.peso.delta, 1, "kg") : UI.SEM_DADOS, sub: r.peso && r.peso.delta != null ? UI.dataCurta(r.peso.inicio.data) + " → " + UI.dataCurta(r.peso.fim.data) : "" }),
-        UI.kpi({ rotulo: "Massa muscular", valor: r.massa ? UI.kg(r.massa.fim.valor) : UI.SEM_DADOS, sub: r.massa && r.massa.delta != null ? UI.sinal(r.massa.delta, 1, "kg") + " no período" : "" }),
-        UI.kpi({ rotulo: "Gordura corporal", valor: r.gordura ? UI.num(r.gordura.fim.valor, 1) + "%" : UI.SEM_DADOS, sub: r.gordura && r.gordura.delta != null ? UI.sinal(r.gordura.delta, 1, "p.p.") + " no período" : "" })
-      ])}
-      ${secao("TREINOS", [
-        UI.kpi({ rotulo: "Realizados", valor: String(r.treinos.realizados), delta: comparar(r.treinos.realizados, r.anterior.realizados, false) }),
-        UI.kpi({ rotulo: "Perdidos", valor: String(r.treinos.perdidos), dica: "Planejados (inclusive pelo plano semanal) que passaram sem ser feitos, ou cancelados." }),
-        UI.kpi({ rotulo: "Frequência", valor: r.treinos.taxa == null ? UI.SEM_DADOS : UI.pct(r.treinos.taxa), gauge: r.treinos.taxa, cor: "var(--up)" }),
-        UI.kpi({ rotulo: "Volume", valor: UI.numAuto(r.volume, 0) + " <small>kg</small>" })
-      ])}
-      ${secao("ALIMENTAÇÃO", [
-        UI.kpi({ rotulo: "Calorias médias", valor: n.kcal.media == null ? UI.SEM_DADOS : UI.numAuto(n.kcal.media, 0) + " <small>kcal/dia</small>", sub: kcalSub, delta: comparar(n.kcal.media, r.anterior.kcal, null) }),
-        UI.kpi({ rotulo: "Proteína média", valor: n.proteina.media == null ? UI.SEM_DADOS : UI.numAuto(n.proteina.media, 0) + " <small>g/dia</small>", sub: mt.proteina ? "meta " + UI.numAuto(mt.proteina, 0) + " g" : "", gauge: mt.proteina && n.proteina.media != null ? (n.proteina.media / mt.proteina) * 100 : null }),
-        UI.kpi({ rotulo: "Água média", valor: n.agua.media == null ? UI.SEM_DADOS : UI.litros(n.agua.media) + " <small>/dia</small>", sub: mt.agua ? "meta " + UI.litros(mt.agua) : "", gauge: mt.agua && n.agua.media != null ? (n.agua.media / mt.agua) * 100 : null, cor: "var(--azul)" }),
-        UI.kpi({ rotulo: "Carb. / Gord. médios", valor: n.carbo.media == null ? UI.SEM_DADOS : `${UI.numAuto(n.carbo.media, 0)} <small>g</small> / ${UI.numAuto(n.gordura.media, 0)} <small>g</small>` })
-      ])}
-      ${secao("COMPRAS", [
-        UI.kpi({ rotulo: "Gastos", valor: UI.brl(r.gastos), delta: comparar(r.gastos, r.anterior.gastos, true, UI.brl) }),
-        UI.kpi({ rotulo: "Itens comprados", valor: String(r.comprados.length) }),
-        UI.kpi({ rotulo: "Economia", valor: UI.brl(r.economia), sub: "estimado − pago" }),
-        UI.kpi({ rotulo: "Custo do que comeu", valor: r.custoComido.refeicoes ? UI.brl(r.custoComido.total) : UI.SEM_DADOS, dica: "Estimativa pelos preços cadastrados nos alimentos das refeições realizadas." })
-      ])}
-      <div class="grid">
-        ${st.tipo !== "diario" ? `<div class="c8">${UI.card({ titulo: "Calorias por dia", sub: "refeições realizadas", corpo: n.kcal.dias ? `<div class="grafico" style="height:220px"><canvas id="graf-rel-kcal" aria-label="Calorias por dia no período"></canvas></div>` : `<div class="vazio"><p>Sem refeições realizadas no período.</p></div>` })}</div>` : ""}
-        <div class="${st.tipo !== "diario" ? "c4" : "c12"}">${UI.card({ titulo: "Evolução das medidas", sub: "no período", corpo: r.medidas.length ? r.medidas.map((m) => `<div class="kv"><span>${m.metrica.rotulo}</span><b>${UI.num(m.fim.valor, 1)} ${m.metrica.un} ${m.delta != null ? `<small class="dim">(${UI.sinal(m.delta, 1)})</small>` : ""}</b></div>`).join("") : `<div class="vazio"><p>Nenhuma medida registrada no período.</p></div>` })}</div>
-      </div>
-      <div class="grid">
-        <div class="c6">${UI.card({ titulo: "Gastos por categoria", corpo: `<div class="pad">${UI.barList(r.gastoPorCategoria, "var(--cy)")}</div>` })}</div>
-        <div class="c6">${UI.card({ titulo: "Grupos musculares treinados", corpo: `<div class="pad">${UI.barList(r.grupos, "var(--up)", (v) => v + " " + UI.plural(v, "treino", "treinos"))}</div>` })}</div>
-      </div>
-      <div class="grid"><div class="c12">${UI.card({ titulo: "Dia a dia", corpo: tabelaDias(r) })}</div></div>`}`;
-    return html;
+  function resumo(d) {
+    const r = ultimo = R.gerar(d, st.tipo, st.ancora), p = r.periodo, S = p.ini > N.hoje(0) ? [] : secoes(d, r), dias = r.dias.filter((x) => x.data <= N.hoje(0)), comKcal = usa(d, "alimentacao") && st.tipo !== "diario" && r.nutricao.kcal.dias > 1;
+    const barra = `<div class="rel-barra">${window.Personalizar.seg("rel-tipo", [{ k: "diario", r: "Dia" }, { k: "semanal", r: "Semana" }, { k: "mensal", r: "Mês" }, { k: "trimestral", r: "Trimestre" }], st.tipo)}${UI.navPeriodo("rel-nav", esc(rotulo(p)), { hoje: N.entre(N.hoje(0), p.ini, p.fim) ? "" : "Atual", semProximo: p.fim >= N.hoje(0) })}</div>`;
+    if (!S.length) return barra + `<section class="card">${UI.vazio({ titulo: "Sem registros neste período", texto: "Escolha outro período ou registre algo hoje." })}</section>`;
+    return `${barra}<div class="rel-secoes">${S.map((s) => `<section class="card"><header class="titulo-bloco"><h2>${s.titulo}</h2></header><div class="kvs">${s.linhas.map((l) => `<div class="kv"><span>${l.r}${l.s ? `<small>${l.s}</small>` : ""}</span><b>${l.v}${l.c ? `<small>${l.c}</small>` : ""}</b></div>`).join("")}</div></section>`).join("")}</div>
+      <p class="ajuda">As porcentagens comparam com ${st.tipo === "diario" ? "o dia" : st.tipo === "semanal" ? "a semana" : st.tipo === "mensal" ? "o mês" : "o trimestre"} anterior.</p>
+      ${comKcal ? `<div class="espaco"></div>${UI.card({ titulo: "Calorias por dia", corpo: G.barras(dias.map((x) => ({ r: st.tipo === "semanal" ? N.DIA_CURTO[N.diaSemana(x.data)].toLowerCase() : UI.dataCurta(x.data), v: Math.round(x.kcal), t: UI.dataLonga(x.data) })), { series: [{ nome: "Calorias", cor: "var(--g2)" }], un: "kcal", casas: 0, meta: r.metas.kcal, metaRot: r.metas.kcal ? "meta de " + UI.num(r.metas.kcal, 0) + " kcal" : "", altura: 190 }) })}` : ""}
+      ${st.tipo !== "diario" ? `<div class="espaco"></div>${UI.card({ titulo: "Dia a dia", corpo: UI.tabela({ chave: "dias", limite: 7, larguras: "1.2fr 90px 80px 80px 1.4fr 80px 90px", cols: [{ r: "Dia", k: "titulo" }, { r: "kcal", k: "valor", dir: true, un: "kcal" }, { r: "Prot.", dir: true }, { r: "Água", dir: true }, { r: "Treino" }, { r: "Peso", dir: true }, { r: "Gasto", dir: true }],
+        linhas: dias.slice().reverse().map((x) => ({ chave: x.data, acao: `data-acao="dia-detalhe" data-data="${x.data}"`, cels: [`<b>${UI.dataLonga(x.data)}</b>`, x.kcal ? UI.numAuto(x.kcal, 0) : "", x.proteina ? UI.numAuto(x.proteina, 0) + " g" : "", x.agua ? UI.litros(x.agua) : "", esc(x.treino || ""), x.peso ? UI.kg(x.peso) : "", x.gasto ? UI.brl(x.gasto) : ""] })) }) })}` : ""}`;
   }
-  function tabelaDias(r) {
-    const dias = r.dias.filter((x) => x.data <= N.hoje(0));
-    if (!dias.length) return `<div class="vazio"><p>Sem dias no período.</p></div>`;
-    const gr = "grid-template-columns:96px 80px 70px 70px 70px 76px minmax(140px,1.5fr) 70px 90px";
-    const nz = (v, f) => v ? f(v) : `<span class="dim">—</span>`;
-    return `<div class="tabela-scroll"><div class="hd" style="${gr}"><i>Data</i><i class="r">kcal</i><i class="r">Prot.</i><i class="r">Carb.</i><i class="r">Gord.</i><i class="r">Água</i><i>Treino</i><i class="r">Peso</i><i class="r">Gasto</i></div>` +
-      dias.slice().reverse().map((x) => `<div class="rw" style="${gr}"><div class="dim">${N.DIA_CURTO[N.diaSemana(x.data)]} ${UI.dataCurta(x.data)}</div>
-        <div class="r big">${nz(x.kcal, (v) => UI.numAuto(v, 0))}</div><div class="r">${nz(x.proteina, (v) => UI.numAuto(v, 0))}</div><div class="r">${nz(x.carbo, (v) => UI.numAuto(v, 0))}</div><div class="r">${nz(x.gordura, (v) => UI.numAuto(v, 0))}</div>
-        <div class="r">${nz(x.agua, UI.litros)}</div><div class="celula-texto">${x.treino ? esc(x.treino) : `<span class="dim">—</span>`}</div><div class="r">${x.peso ? UI.num(x.peso, 1) : `<span class="dim">—</span>`}</div><div class="r">${nz(x.gasto, UI.brl)}</div></div>`).join("") + `</div>`;
-  }
-
-  function insights(d) {
-    const lista = I.gerarInsights(d);
-    const COR = { positivo: "sucesso", atencao: "aviso", info: "info" };
-    return `<div class="grid nao-imprimir"><div class="c12">${UI.card({ titulo: "Insights", sub: "observações geradas somente a partir dos seus registros", id: "sec-insights",
-      dica: "Cada observação só aparece quando há registros suficientes para afirmá-la. Nada é estimado ou inventado: se faltar dado, a observação simplesmente não aparece.",
-      corpo: lista.length ? `<div class="alertas-lista">${lista.map((x) => `<button class="alerta-card ${COR[x.tipo]}" data-acao="ir" data-secao="${x.rota}"><span class="ic ic-emoji">${x.icone}</span><div><p>${esc(x.texto)}</p></div></button>`).join("")}</div>`
-        : UI.vazio({ icone: "💡", titulo: "Sem dados suficientes", texto: "Registre peso, refeições, treinos e compras por alguns dias. As observações aparecem conforme os dados permitem." }) })}</div></div>`;
+  const rotulo = (p) => (p.tipo === "semanal" ? `${UI.dataCurta(p.ini)} a ${UI.dataCurta(p.fim)}` : p.tipo === "diario" ? UI.dataLonga(p.ini) : p.rotulo);
+  // separadas pelo assunto, na ordem do menu; dentro de cada um, a mais importante primeiro
+  function observacoes(d) {
+    const l = I.gerarInsights(d), COR = { positivo: "ok", atencao: "aviso", info: "" }, grupos = {};
+    if (!l.length) return `<section class="card observacoes" id="sec-insights">${UI.vazio({ titulo: "Ainda sem observações", texto: "Elas aparecem depois de alguns dias de registros de peso, refeições, sono, treinos ou compras." })}</section>`;
+    l.forEach((x) => { const k = String(x.rota).split("/")[0]; (grupos[k] = grupos[k] || []).push(x); });
+    return `<div class="rel-secoes" id="sec-insights">${window.Areas.SECOES.filter((s) => grupos[s.k]).map((s) => `<section class="card observacoes"><header class="titulo-bloco"><h2>${s.r}</h2></header><ul>${grupos[s.k].map((x) => `<li class="${COR[x.tipo] || ""}"><button data-acao="ir" data-secao="${x.rota}"><span aria-hidden="true">${x.emoji || UI.svg(x.ic)}</span><p>${esc(x.texto)}</p></button></li>`).join("")}</ul></section>`).join("")}</div>
+      <p class="ajuda">Cada observação só aparece quando há registros suficientes para afirmá-la. Nada é estimado.</p>`;
   }
 
   App.registrarPagina("relatorios", {
     titulo: "Relatórios",
-    render(d) {
-      return `<div class="cabecalho-pagina"><div><h1>Relatórios</h1><p class="sub">Resumo por período comparado ao anterior, exportação e insights</p></div></div>
-        ${relatorio(d)}${insights(d)}`;
-    },
-    depois(d, rota) {
-      if (rota.param === "insights") { const el = document.getElementById("sec-insights"); if (el) el.scrollIntoView({ block: "start" }); }
-      if (document.getElementById("graf-rel-kcal") && ultimo) {
-        const dias = ultimo.dias.filter((x) => x.data <= N.hoje(0));
-        G.renderBarrasMeta("graf-rel-kcal", dias.map((x) => ({ rotulo: st.tipo === "trimestral" ? UI.dataCurta(x.data) : N.DIA_CURTO[N.diaSemana(x.data)] + " " + x.data.slice(8, 10), valor: Math.round(x.kcal) })), { meta: ultimo.metas.kcal, un: "kcal" });
-      }
+    render(d, rota) {
+      const aba = rota.param === "insights" ? "insights" : "resumo";
+      return UI.barraPagina(UI.abas(ABAS, aba, "aba-relatorios"), aba === "resumo" ? UI.botao("rel-menu", "Exportar", { icone: "compartilhar" }) : "") + (aba === "insights" ? observacoes(d) : resumo(d));
     }
   });
 
   App.registrarAcoes({
+    "aba-relatorios": (el) => App.ir("relatorios", el.dataset.k === "resumo" ? null : el.dataset.k),
     "rel-tipo": (el) => { st.tipo = el.dataset.k; App.renderizar(); },
     "rel-nav": (el) => { st.ancora = el.dataset.hoje ? N.hoje(0) : R.deslocar(st.tipo, st.ancora, Number(el.dataset.delta)); App.renderizar(); },
-    "rel-csv": () => { if (ultimo) { R.exportarCSV(ultimo); UI.toast("CSV exportado — verifique seus downloads."); } },
-    "rel-xlsx": () => { if (ultimo) { R.exportarXLSX(ultimo); UI.toast("Planilha Excel exportada."); } },
-    "rel-pdf": () => { document.body.classList.add("imprimindo"); setTimeout(() => { window.print(); document.body.classList.remove("imprimindo"); }, 50); }
+    "rel-menu": () => { const d = App.dados(); UI.menuAcoes("Exportar", [
+      { r: "Resumo para uma consulta", s: "pressão, peso, remédios e exames, em PDF", ic: "consulta", acao: "consulta-relatorio" },
+      { r: "Este relatório em PDF", s: ultimo ? rotulo(ultimo.periodo) : "", ic: "download", acao: "rel-pdf" },
+      { r: "Planilha do Excel", s: "o resumo e o dia a dia", ic: "relatorios", acao: "rel-xlsx" },
+      { r: "Arquivo CSV", ic: "copiar", acao: "rel-csv" },
+      window.Retrospectiva && window.Retrospectiva.tem(d) && { r: "Sua retrospectiva do ano", ic: "trofeu", acao: "retrospectiva" }
+    ]); },
+    "rel-csv": () => { if (ultimo) { R.exportarCSV(ultimo); UI.toast("Arquivo CSV pronto."); } },
+    "rel-xlsx": () => { if (ultimo) { R.exportarXLSX(ultimo); UI.toast("Planilha pronta."); } },
+    "rel-pdf": () => { if (ultimo) window.Consulta.pdfPeriodo(App.dados(), ultimo, secoes(App.dados(), ultimo)); }
   });
+  window.PaginaRelatorios = { secoes };
 })();

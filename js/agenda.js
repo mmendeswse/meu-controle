@@ -3,10 +3,11 @@
  * -----------------------------------------------------------------------
  * Integração com o Google Agenda: cria na conta Google da pessoa uma
  * agenda "Meu Controle" com
- *   💊 horários dos remédios (repetindo nos dias certos, com alerta),
- *   🏋️ treinos do plano semanal,
- *   ⏳ jejum em andamento (início e fim, com alerta no fim),
- *   🍽️ refeições planejadas dos próximos 7 dias (opcional).
+ *   horários dos remédios (repetindo nos dias certos, com alerta),
+ *   consultas marcadas (com alerta na véspera e 2 horas antes),
+ *   treinos do plano semanal,
+ *   jejum em andamento (início e fim, com alerta no fim),
+ *   refeições planejadas dos próximos 7 dias (opcional).
  * Mudou no app, a agenda acompanha. O app só mexe nessa agenda — a
  * permissão pedida ("calendar.app.created") não dá acesso às outras.
  *
@@ -157,6 +158,16 @@
         });
       });
     }
+    if (c.itens.consultas !== false && area("prontuario")) {
+      const SD = global.Saude;
+      SD.consultasFuturas(d).forEach((x) => {
+        const h = hhmm(x.hora), e = evento(`con:${x.id}`, `🩺 ${SD.tituloConsulta(x)}`, x.data, h || "08:00", h ? 60 : 30, { cor: "9", descricao: [x.titulo && x.profissional ? x.profissional : "", x.telefone ? "Telefone: " + x.telefone : "", h ? "" : "Horário não informado no app."].filter(Boolean).join("\n") });
+        e.corpo.reminders = { useDefault: false, overrides: [{ method: "popup", minutes: 1440 }, { method: "popup", minutes: 120 }] };
+        e.corpo.transparency = "opaque";
+        if (x.local) e.corpo.location = x.local;
+        lista.push(e);
+      });
+    }
     if (c.itens.treinos && area("academia")) {
       d.planoSemanal.forEach((p) => {
         if (p.tipo === "descanso") return;
@@ -194,7 +205,8 @@
     return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + estavel(v[k])).join(",") + "}";
   }
   function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
-  function hashTudo(d) { const c = cfg(d); return hash(estavel([c.itens, desejados(d)])); }
+  // "consultas" chegou na versão 5: fica fora da conta para quem já usa a agenda não ver mudança onde não houve
+  function hashTudo(d) { const itens = Object.assign({}, cfg(d).itens); delete itens.consultas; return hash(estavel([itens, desejados(d)])); }
 
   // ---------------------------------------------------------------------
   // enviar para a agenda
@@ -276,7 +288,7 @@
     if (!el) {
       el = document.createElement("button");
       el.id = "agendaAviso"; el.className = "agenda-aviso"; el.dataset.acao = "agenda-enviar";
-      el.innerHTML = `<span>📅</span><span><b>Atualizar Google Agenda</b><small>há mudanças nos remédios, treinos ou jejum</small></span>`;
+      el.innerHTML = `${UI.svg("calendario")}<span><b>Atualizar o Google Agenda</b><small>Os horários mudaram no app.</small></span>`;
       document.body.appendChild(el);
     }
   }
@@ -284,27 +296,28 @@
     const c = cfg(d);
     let corpo;
     if (!configurado()) {
-      corpo = `<div class="sy-status"><span>📅</span><div><b>Ainda não configurado</b><small>Quem cuida do app precisa fazer a configuração do Google uma única vez (Google Cloud → ID do cliente). Depois, cada pessoa só toca em “Conectar”.</small></div></div>`;
+      corpo = `<div class="sy-status"><span>${UI.svg("calendario")}</span><div><b>Ainda não configurado</b><small>Quem cuida do app precisa criar o ID do cliente no Google Cloud, uma única vez. Depois, cada pessoa só toca em Conectar.</small></div></div>`;
     } else if (!c.ativa || !conectadoAqui()) {
-      corpo = `<div class="sy-status"><span>📅</span><div><b>Leve seus horários para o Google Agenda</b><small>O app cria uma agenda “Meu Controle” na sua conta Google com os remédios, treinos e jejum. Os alertas tocam mesmo com o app fechado — no celular, no relógio e no computador.</small></div></div>
+      corpo = `<div class="sy-status"><span>${UI.svg("calendario")}</span><div><b>Leve seus horários para o Google Agenda</b><small>O app cria uma agenda “Meu Controle” na sua conta Google com remédios, consultas, treinos e jejum. O alerta toca mesmo com o app fechado, no celular, no relógio e no computador.</small></div></div>
         <button class="btn primario" data-acao="agenda-conectar">Conectar Google Agenda</button>
-        <p class="ajuda">O Google vai pedir para você escolher a conta e autorizar. O app só consegue mexer na agenda que ele mesmo cria — não vê nem altera as suas outras agendas.${c.ativa ? " Esta conta já está ligada em outro aparelho: conectar aqui usa a mesma agenda." : ""}</p>`;
+        <p class="ajuda">O Google pede para escolher a conta e autorizar. O app só mexe na agenda que ele mesmo cria. Não vê nem altera as outras.${c.ativa ? " Esta conta já está ligada em outro aparelho: conectar aqui usa a mesma agenda." : ""}</p>`;
     } else {
       const pend = pendente(d);
-      corpo = `${st.erro ? `<div class="sy-status erro"><span>⚠️</span><div><b>Não atualizou</b><small>${esc(st.erro)}</small></div></div>`
-        : st.rodando ? `<div class="sy-status"><span class="sy-gira">🔄</span><div><b>Atualizando a agenda…</b></div></div>`
-        : `<div class="sy-status ${pend ? "" : "ok"}"><span>${pend ? "🕒" : "✅"}</span><div><b>${pend ? "Há mudanças para enviar" : "Agenda em dia"}</b><small>Última atualização: ${c.ultimaVez ? new Date(c.ultimaVez).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}${st.msg ? " · " + esc(st.msg) : ""}</small></div></div>`}
+      corpo = `${st.erro ? `<div class="sy-status erro"><span>${UI.svg("alerta")}</span><div><b>Não atualizou</b><small>${esc(st.erro)}</small></div></div>`
+        : st.rodando ? `<div class="sy-status"><span class="sy-gira">${UI.svg("sync")}</span><div><b>Atualizando a agenda…</b></div></div>`
+        : `<div class="sy-status ${pend ? "" : "ok"}"><span>${UI.svg(pend ? "relogio" : "ok")}</span><div><b>${pend ? "Há mudanças para enviar" : "Agenda em dia"}</b><small>${c.ultimaVez ? "Última atualização: " + new Date(c.ultimaVez).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + "." : "Ainda não foi enviada."}${st.msg ? " " + esc(st.msg.charAt(0).toUpperCase() + st.msg.slice(1)) + "." : ""}</small></div></div>`}
         <span class="ap-rot">O que vai para a agenda</span>
         <div class="lista-interruptores">
-          ${global.Personalizar.interruptor("ag_rem", "💊 Remédios", c.itens.remedios, "Cada horário, com alerta na hora.", 'data-mudar="agenda-item" data-k="remedios"')}
-          ${global.Personalizar.interruptor("ag_trn", "🏋️ Treinos", c.itens.treinos, "O plano da semana, com alerta 30 min antes.", 'data-mudar="agenda-item" data-k="treinos"')}
-          ${global.Personalizar.interruptor("ag_jej", "⏳ Jejum", c.itens.jejum, "O jejum em andamento e um alerta quando terminar.", 'data-mudar="agenda-item" data-k="jejum"')}
-          ${global.Personalizar.interruptor("ag_ref", "🍽️ Refeições planejadas", c.itens.refeicoes, "Próximos 7 dias, com alerta na hora.", 'data-mudar="agenda-item" data-k="refeicoes"')}
+          ${global.Personalizar.interruptor("ag_rem", "Remédios", c.itens.remedios, "Cada horário, com alerta na hora.", 'data-mudar="agenda-item" data-k="remedios"')}
+          ${global.Personalizar.interruptor("ag_con", "Consultas", c.itens.consultas !== false, "Com alerta na véspera e 2 horas antes.", 'data-mudar="agenda-item" data-k="consultas"')}
+          ${global.Personalizar.interruptor("ag_trn", "Treinos", c.itens.treinos, "O plano da semana, com alerta 30 min antes.", 'data-mudar="agenda-item" data-k="treinos"')}
+          ${global.Personalizar.interruptor("ag_jej", "Jejum", c.itens.jejum, "O jejum em andamento e um alerta quando terminar.", 'data-mudar="agenda-item" data-k="jejum"')}
+          ${global.Personalizar.interruptor("ag_ref", "Refeições planejadas", c.itens.refeicoes, "Próximos 7 dias, com alerta na hora.", 'data-mudar="agenda-item" data-k="refeicoes"')}
         </div>
-        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="agenda-enviar">📅 Atualizar agora</button><a class="btn pequeno" href="https://calendar.google.com/" target="_blank" rel="noopener">Abrir o Google Agenda</a><button class="btn pequeno perigo" data-acao="agenda-desligar">Desconectar</button></div>
-        <p class="ajuda">Para marcar um remédio como tomado, continue usando o app. Se a agenda não atualizar sozinha, aparece um botão “Atualizar Google Agenda” — o Google pede para confirmar o acesso de tempos em tempos.</p>`;
+        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="agenda-enviar">Atualizar agora</button><a class="btn pequeno" href="https://calendar.google.com/" target="_blank" rel="noopener">Abrir o Google Agenda</a><button class="btn pequeno perigo" data-acao="agenda-desligar">Desconectar</button></div>
+        <p class="ajuda">Para marcar um remédio como tomado, continue usando o app. De tempos em tempos o Google pede para confirmar o acesso; quando isso acontece, aparece um aviso para atualizar.</p>`;
     }
-    return UI.card({ titulo: "Google Agenda", sub: "alertas mesmo com o app fechado", id: "sec-agenda", corpo: `<div class="pad">${corpo}</div>` });
+    return UI.card({ titulo: "Google Agenda", sub: "alertas mesmo com o app fechado", id: "sec-agenda", corpo });
   }
   function atualizarCartao() {
     const el = document.getElementById("sec-agenda");

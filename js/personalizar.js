@@ -21,71 +21,70 @@
     { k: "roxo", r: "Roxo", c: "#BF5AF2" }, { k: "marrom", r: "Marrom", c: "#AC8E68" }, { k: "grafite", r: "Grafite", c: "#8E8E93" }
   ];
   const FONTES = [{ k: "pequena", r: "Pequena", z: 0.92 }, { k: "normal", r: "Normal", z: 1 }, { k: "grande", r: "Grande", z: 1.1 }, { k: "extra", r: "Extra grande", z: 1.22 }];
-  const TEMAS = [{ k: "escuro", r: "🌙 Escuro" }, { k: "suave", r: "🌫️ Escuro suave" }, { k: "claro", r: "☀️ Claro" }, { k: "auto", r: "🌓 Automático" }];
+  const TEMAS = [{ k: "auto", r: "Automático" }, { k: "claro", r: "Claro" }, { k: "suave", r: "Escuro suave" }, { k: "escuro", r: "Escuro" }, { k: "preto", r: "Preto" }];
   const FUNDOS = [{ k: "liso", r: "Liso" }, { k: "degrade", r: "Degradê" }, { k: "aurora", r: "Aurora" }, { k: "brilho", r: "Brilho" }, { k: "pontos", r: "Pontilhado" }];
-  // tipo de letra: a do sistema, uma arredondada (Nunito, incluída no app) ou títulos com serifa
-  const LETRAS = [{ k: "sistema", r: "Padrão" }, { k: "redonda", r: "Arredondada" }, { k: "classica", r: "Clássica" }];
+  // tipo de letra: a do app (Gabarito), uma mais redonda (Nunito), títulos com serifa ou a do aparelho.
+  // "sistema" era o nome da letra padrão nas versões antigas e continua querendo dizer "a padrão"
+  const LETRAS = [{ k: "sistema", r: "Padrão" }, { k: "redonda", r: "Arredondada" }, { k: "classica", r: "Clássica" }, { k: "aparelho", r: "Do aparelho" }];
   // combinações prontas de tema + cor + fundo + cantos (dá para ajustar cada parte depois)
   const TEMAS_PRONTOS = [
-    { k: "padrao", r: "Padrão", tema: "escuro", cor: "rosa", fundo: "liso", cantos: "redondo", letra: "sistema", p: ["#000000", "#1C1C1E", "#FF375F"] },
-    { k: "oceano", r: "Oceano", tema: "escuro", cor: "azul", fundo: "aurora", cantos: "redondo", letra: "sistema", p: ["#02101F", "#10233A", "#0A84FF"] },
-    { k: "floresta", r: "Floresta", tema: "suave", cor: "verde", fundo: "degrade", cantos: "redondo", letra: "redonda", p: ["#0E1711", "#1B2A1F", "#30D158"] },
-    { k: "por-do-sol", r: "Pôr do sol", tema: "escuro", cor: "laranja", fundo: "aurora", cantos: "bolha", letra: "redonda", p: ["#1A0E06", "#2E1B10", "#FF9F0A"] },
-    { k: "meia-noite", r: "Meia-noite", tema: "suave", cor: "indigo", fundo: "brilho", cantos: "redondo", letra: "sistema", p: ["#101018", "#1D1D2B", "#5E5CE6"] },
-    { k: "neon", r: "Neon", tema: "escuro", cor: "menta", fundo: "pontos", cantos: "reto", letra: "sistema", p: ["#000000", "#161616", "#00C7BE"] },
-    { k: "lavanda", r: "Lavanda", tema: "claro", cor: "roxo", fundo: "degrade", cantos: "bolha", letra: "redonda", p: ["#F4EEFB", "#FFFFFF", "#BF5AF2"] },
-    { k: "ceu", r: "Céu claro", tema: "claro", cor: "azul", fundo: "brilho", cantos: "redondo", letra: "sistema", p: ["#EAF3FF", "#FFFFFF", "#0A84FF"] },
-    { k: "papel", r: "Papel", tema: "claro", cor: "grafite", fundo: "liso", cantos: "reto", letra: "classica", unica: true, p: ["#F2F2F7", "#FFFFFF", "#8E8E93"] }
+    { k: "padrao", r: "Padrão", tema: "escuro", cor: "rosa", fundo: "liso", cantos: "redondo", letra: "sistema" },
+    { k: "oceano", r: "Oceano", tema: "escuro", cor: "azul", fundo: "aurora", cantos: "redondo", letra: "sistema" },
+    { k: "floresta", r: "Floresta", tema: "suave", cor: "verde", fundo: "degrade", cantos: "redondo", letra: "redonda" },
+    { k: "por-do-sol", r: "Pôr do sol", tema: "escuro", cor: "laranja", fundo: "aurora", cantos: "bolha", letra: "redonda" },
+    { k: "meia-noite", r: "Meia-noite", tema: "suave", cor: "indigo", fundo: "brilho", cantos: "redondo", letra: "sistema" },
+    { k: "neon", r: "Neon", tema: "preto", cor: "menta", fundo: "pontos", cantos: "reto", letra: "sistema" },
+    { k: "lavanda", r: "Lavanda", tema: "claro", cor: "roxo", fundo: "degrade", cantos: "bolha", letra: "redonda" },
+    { k: "ceu", r: "Céu claro", tema: "claro", cor: "azul", fundo: "brilho", cantos: "redondo", letra: "sistema" },
+    { k: "papel", r: "Papel", tema: "claro", cor: "grafite", fundo: "liso", cantos: "reto", letra: "classica", unica: true }
   ];
-  const CANTOS = [{ k: "redondo", r: "Arredondados", raio: 18, sm: 12 }, { k: "bolha", r: "Bem redondos", raio: 26, sm: 16 }, { k: "reto", r: "Retos", raio: 8, sm: 6 }];
+  const CANTOS = [{ k: "redondo", r: "Arredondados", raio: 20, sm: 12 }, { k: "bolha", r: "Bem redondos", raio: 28, sm: 18 }, { k: "reto", r: "Retos", raio: 8, sm: 6 }];
   const DENSIDADES = [{ k: "confortavel", r: "Confortável" }, { k: "compacta", r: "Compacta" }];
   const SAUDACOES = [{ k: "hora", r: "Bom dia / Boa tarde" }, { k: "ola", r: "Olá" }, { k: "eai", r: "E aí" }, { k: "nome", r: "Só o nome" }];
   const NOME_APP = "Meu Controle";
   const AVATARES = ["🙂", "😎", "🤓", "🥰", "😺", "🐶", "🦊", "🐼", "🦁", "🐯", "🐸", "🐵", "🦄", "🐝", "🐢", "🐬", "🌻", "🌈", "⭐", "🔥", "⚡", "🏃", "🏋️", "🧘", "🚴", "⚽", "🏀", "🎮", "🎸", "📚", "👩", "👨", "👧", "👦", "👵", "👴"];
-  const SECOES = ["c-hoje", "c-corpo", "c-comer", "c-treino", "c-bem", "c-compras", "c-metas", "c-relat"];
 
   function corHex(k) { const c = CORES.find((x) => x.k === k); return c ? c.c : CORES[0].c; }
   // cor do app: uma das 12 ou qualquer cor escolhida ("custom")
   const HEX = /^#[0-9a-f]{6}$/i;
   function corDoApp(ap) { return ap.cor === "custom" && HEX.test(ap.corCustom || "") ? ap.corCustom : corHex(ap.cor); }
   function temaEfetivo(ap) {
-    if (ap.tema === "suave") return "escuro";
-    if (ap.tema === "auto") return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro";
+    if (ap.tema === "auto") return prefereClaro() ? "claro" : "escuro";
     return ap.tema === "claro" ? "claro" : "escuro";
   }
 
   // ---------------------------------------------------------------------
   // aplicar na página
   // ---------------------------------------------------------------------
+  const prefereClaro = () => !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+  let assTema = "";
   function aplicar(d) {
     d = d || A.carregarDados();
-    const ap = d.config.aparencia || A.aparenciaPadrao();
-    const html = document.documentElement;
-    const tema = temaEfetivo(ap);
-    html.dataset.tema = tema;
-    html.classList.toggle("tema-suave", ap.tema === "suave");
-    html.dataset.fundo = ap.fundo || "liso";
-    const ct = CANTOS.find((x) => x.k === ap.cantos) || CANTOS[0];
-    html.style.setProperty("--raio", ct.raio + "px");
-    html.style.setProperty("--raio-sm", ct.sm + "px");
-    html.classList.toggle("compacto", ap.densidade === "compacta");
-    const logo = document.querySelector(".logo-txt b");
-    if (logo) logo.textContent = nomeApp(d);
-    const cor = corDoApp(ap);
-    html.dataset.letra = ap.letra || "sistema";
-    html.classList.toggle("contraste", !!ap.contraste);
-    html.style.setProperty("--c-hoje", cor);
-    html.style.setProperty("--c-metas", cor);
-    SECOES.forEach((s) => { if (s !== "c-hoje" && s !== "c-metas") html.style.removeProperty("--" + s); });
-    if (ap.corUnica) SECOES.forEach((s) => html.style.setProperty("--" + s, cor));
-    const f = FONTES.find((x) => x.k === ap.fonte) || FONTES[1];
-    html.style.setProperty("--zoom", f.z);
-    html.classList.toggle("zoom-ativo", f.z !== 1);
-    html.classList.toggle("sem-animacao", ap.animacoes === false);
-    const meta = document.querySelector('meta[name="theme-color"]') || (() => { const m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); return m; })();
-    meta.content = tema === "claro" ? "#F2F2F7" : ap.tema === "suave" ? "#141416" : "#000000";
-    const cs = document.querySelector('meta[name="color-scheme"]');
-    if (cs) cs.content = tema === "claro" ? "light" : "dark";
+    const ap = d.config.aparencia || A.aparenciaPadrao(), html = document.documentElement, C = global.Cores;
+    const claro = temaEfetivo(ap) === "claro", cor = corDoApp(ap);
+    const f = FONTES.find((x) => x.k === ap.fonte) || FONTES[1], ct = CANTOS.find((x) => x.k === ap.cantos) || CANTOS[0];
+    const ass = [ap.tema, claro, cor, !!ap.contraste, !!ap.corUnica, ap.fundo, ap.cantos, ap.letra, ap.fonte, ap.densidade, ap.animacoes].join("|");
+    if (ass !== assTema) {
+      assTema = ass;
+      const escuro = ap.tema === "suave" || ap.tema === "preto" ? ap.tema : "escuro";
+      const opc = (tema) => ({ cor, tema, contraste: !!ap.contraste, unica: !!ap.corUnica });
+      const medidas = { raio: ct.raio + "px", "raio-sm": ct.sm + "px", "raio-xs": Math.round(ct.sm * 0.66) + "px", zoom: f.z };
+      const css = (t) => { const v = Object.assign({}, C.gerar(opc(t)).vars, medidas); return Object.keys(v).map((k) => "--" + k + ":" + v[k]).join(";"); };
+      const cssEscuro = css(escuro), cssClaro = css("claro");
+      html.style.cssText = claro ? cssClaro : cssEscuro;
+      const attrs = { "data-fundo": ap.fundo || "liso", "data-letra": ap.letra || "sistema" };
+      Object.keys(attrs).forEach((k) => html.setAttribute(k, attrs[k]));
+      html.dataset.tema = claro ? "claro" : "escuro";
+      const classes = { "contraste": !!ap.contraste, "compacto": ap.densidade === "compacta", "zoom-ativo": f.z !== 1, "sem-animacao": ap.animacoes === false };
+      Object.keys(classes).forEach((k) => html.classList.toggle(k, classes[k]));
+      const corEscuro = C.gerar(opc(escuro)).vars.bg, corClaro = C.gerar(opc("claro")).vars.bg;
+      const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = claro ? corClaro : corEscuro;
+      const cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.content = claro ? "light" : "dark";
+      // pronto para a próxima abertura (lido no <head>, antes do primeiro desenho)
+      try { localStorage.setItem("meuControle:tema", JSON.stringify({ v: 5, auto: ap.tema === "auto", claro, cssClaro, cssEscuro, corClaro, corEscuro, attrs, classes: Object.keys(classes).filter((k) => classes[k]) })); } catch (e) { /* sem espaço */ }
+    }
+    const nome = document.getElementById("nomeApp");
+    if (nome && nome.textContent !== nomeApp(d)) nome.textContent = nomeApp(d);
     aplicarRotina(d);
     atualizarAvatares(d);
   }
@@ -147,7 +146,7 @@
   }
   function avatarHTML(d, classe, acao) {
     const ap = d.config.aparencia || {};
-    const alvo = acao || `data-acao="ir" data-secao="configuracoes" data-param="aparencia"`;
+    const alvo = acao || `data-acao="av-abrir"`;
     return `<button class="avatar ${classe || ""}${ap.avatarImg && ap.avatarImg.src ? " com-img" : ""}" ${alvo} title="Perfil e avatar" style="--av:${corHex(ap.avatarCor || "roxo")}">${avatarConteudo(d)}</button>`;
   }
 
@@ -169,6 +168,8 @@
       <span class="int-txt"><b>${rotulo}</b>${ajuda ? `<small>${ajuda}</small>` : ""}</span></label>`;
   }
 
+  const amostras = {};
+  function amostra(t) { return amostras[t.k] || (amostras[t.k] = global.Cores.gerar({ cor: corHex(t.cor), tema: t.tema }).vars); }
   function cartaoAparencia(d) {
     const ap = d.config.aparencia, u = d.usuarios[0];
     return UI.card({ titulo: "Aparência", sub: "cada pessoa deixa o app do seu jeito", id: "sec-aparencia", corpo: `<div class="pad ajustes-ap">
@@ -182,25 +183,25 @@
         <label class="campo"><span>Como o app te chama</span><input value="${esc(u.apelido || "")}" placeholder="${esc(primeiroNome(Object.assign({}, d, { usuarios: [Object.assign({}, u, { apelido: "" })] })) || "Apelido")}" maxlength="30" data-mudar="ap-apelido"></label>
         <label class="campo"><span>Nome do app</span><input value="${esc(ap.nomeApp || "")}" placeholder="${NOME_APP}" maxlength="24" data-mudar="ap-nome-app"></label>
       </div>
-      <div class="ap-bloco"><span class="ap-rot">Temas prontos</span>
-        <div class="ap-temas">${TEMAS_PRONTOS.map((t) => `<button class="ap-tema-pronto${ap.temaPronto === t.k ? " ativo" : ""}" data-acao="ap-tema-pronto" data-k="${t.k}" aria-pressed="${ap.temaPronto === t.k}"><i style="background:${t.p[0]}"><em style="background:${t.p[1]}"></em><em style="background:${t.p[2]}"></em></i><span>${t.r}</span></button>`).join("")}</div>
-        <p class="ajuda">Um toque muda tema, cor, fundo, cantos e letra. Depois, ajuste cada parte abaixo.</p></div>
-      <div class="ap-bloco"><span class="ap-rot">Saudação na tela Hoje</span>${seg("ap-saudacao", SAUDACOES, ap.saudacao || "hora")}
-        <p class="ap-previa">Vai aparecer: <b>${esc(saudacao(d))}</b></p></div>
       <div class="ap-bloco"><span class="ap-rot">Tema</span>${seg("ap-tema", TEMAS, ap.tema)}</div>
+      <div class="ap-bloco"><span class="ap-rot">Cor do app</span><p class="ajuda">O app inteiro ganha um tom desta cor, do fundo aos botões.</p>
+        <div class="ap-cores">${CORES.map((c) => `<button class="ap-cor${ap.cor === c.k ? " ativo" : ""}" data-acao="ap-cor" data-k="${c.k}" style="--c:${c.c}" title="${c.r}" aria-label="${c.r}"></button>`).join("")}
+          <label class="ap-cor ap-cor-livre${ap.cor === "custom" ? " ativo" : ""}" style="--c:${esc(HEX.test(ap.corCustom || "") ? ap.corCustom : "#888888")}" title="Escolher qualquer cor"><input type="color" value="${esc(HEX.test(ap.corCustom || "") ? ap.corCustom : corDoApp(ap))}" data-mudar="ap-cor-custom" aria-label="Escolher qualquer cor"><span>+</span></label></div>
+        ${interruptor("ap_unica", "Mesma cor em todas as telas", ap.corUnica, "Desligado, cada tela tem a sua (Treino verde, Alimentação laranja…).", 'data-mudar="ap-cor-unica"')}
+      </div>
+      <div class="ap-bloco"><span class="ap-rot">Temas prontos</span>
+        <div class="ap-temas">${TEMAS_PRONTOS.map((t) => { const v = amostra(t); return `<button class="ap-tema-pronto${ap.temaPronto === t.k ? " ativo" : ""}" data-acao="ap-tema-pronto" data-k="${t.k}" aria-pressed="${ap.temaPronto === t.k}"><i style="background:${v.bg}"><em style="background:${v.painel};color:${v.texto}">Aa</em><em style="background:${v["c-hoje"]}"></em></i><span>${t.r}</span></button>`; }).join("")}</div>
+        <p class="ajuda">Um toque muda tema, cor, fundo, cantos e letra. Depois dá para ajustar cada parte.</p></div>
       <div class="ap-bloco"><span class="ap-rot">Fundo</span>
         <div class="ap-fundos">${FUNDOS.map((f) => `<button class="ap-fundo f-${f.k}${(ap.fundo || "liso") === f.k ? " ativo" : ""}" data-acao="ap-fundo" data-k="${f.k}" aria-pressed="${(ap.fundo || "liso") === f.k}"><i></i><span>${f.r}</span></button>`).join("")}</div></div>
       <div class="ap-bloco ap-dupla"><div><span class="ap-rot">Cantos</span>${seg("ap-cantos", CANTOS, ap.cantos || "redondo")}</div>
         <div><span class="ap-rot">Espaçamento</span>${seg("ap-densidade", DENSIDADES, ap.densidade || "confortavel")}</div></div>
-      <div class="ap-bloco"><span class="ap-rot">Cor do app</span>
-        <div class="ap-cores">${CORES.map((c) => `<button class="ap-cor${ap.cor === c.k ? " ativo" : ""}" data-acao="ap-cor" data-k="${c.k}" style="--c:${c.c}" title="${c.r}" aria-label="${c.r}"></button>`).join("")}
-          <label class="ap-cor ap-cor-livre${ap.cor === "custom" ? " ativo" : ""}" style="--c:${esc(HEX.test(ap.corCustom || "") ? ap.corCustom : "#888888")}" title="Escolher qualquer cor"><input type="color" value="${esc(HEX.test(ap.corCustom || "") ? ap.corCustom : corDoApp(ap))}" data-mudar="ap-cor-custom" aria-label="Escolher qualquer cor"><span>+</span></label></div>
-        ${interruptor("ap_unica", "Mesma cor em todas as telas", ap.corUnica, "Desligado, cada área tem a sua cor (Treino verde, Alimentação laranja…).", 'data-mudar="ap-cor-unica"')}
-      </div>
-      <div class="ap-bloco">${interruptor("ap_abertura", "Abertura com o seu avatar", ap.abertura !== false, "Seu avatar e um “olá” por um instante — só quando você abre o app, não ao recarregar.", 'data-mudar="ap-abertura"')}</div>
+      <div class="ap-bloco"><span class="ap-rot">Saudação na tela Hoje</span>${seg("ap-saudacao", SAUDACOES, ap.saudacao || "hora")}
+        <p class="ap-previa">Vai aparecer: <b>${esc(saudacao(d))}</b></p></div>
+      <div class="ap-bloco">${interruptor("ap_abertura", "Abertura com o seu avatar", ap.abertura !== false, "Seu avatar e um “olá” por um instante, quando você abre o app.", 'data-mudar="ap-abertura"')}</div>
       <div class="ap-bloco ap-dupla"><div><span class="ap-rot">Tipo de letra</span>${seg("ap-letra", LETRAS, ap.letra || "sistema")}</div>
         <div><span class="ap-rot">Tamanho da letra</span>${seg("ap-fonte", FONTES, ap.fonte)}</div></div>
-      <div class="ap-bloco">${interruptor("ap_contraste", "Alto contraste", !!ap.contraste, "Textos mais fortes e contorno nos cartões — mais fácil de ler no sol ou com a vista cansada.", 'data-mudar="ap-contraste"')}</div>
+      <div class="ap-bloco">${interruptor("ap_contraste", "Alto contraste", !!ap.contraste, "Textos mais fortes e contorno nos cartões. Mais fácil de ler no sol ou com a vista cansada.", 'data-mudar="ap-contraste"')}</div>
       <div class="ap-bloco">
         ${interruptor("ap_vibrar", "Vibrar ao marcar itens", ap.vibrar !== false, "No celular, uma vibração curta ao concluir algo.", 'data-mudar="ap-vibrar"')}
         ${interruptor("ap_anim", "Animações", ap.animacoes !== false, "Desligue se preferir uma tela mais calma.", 'data-mudar="ap-anim"')}
@@ -211,10 +212,10 @@
   }
 
   const ITENS_ROTEIRO = [
-    { k: "sono", r: "😴 Sono da noite", s: "registrar ao acordar" }, { k: "humor", r: "🙂 Como foi o dia", s: "humor, energia e estresse" },
-    { k: "agua", r: "💧 Água", s: "ao longo do dia" }, { k: "treino", r: "🏋️ Treino", s: "do plano ou registrado" },
-    { k: "remedios", r: "💊 Remédios", s: "cada dose no horário" }, { k: "habitos", r: "✅ Hábitos", s: "os previstos para o dia" },
-    { k: "jejum", r: "⏳ Jejum", s: "quando houver um em andamento" }
+    { k: "sono", r: "Sono da noite", s: "registrar ao acordar" }, { k: "humor", r: "Como foi o dia", s: "humor, energia e estresse" },
+    { k: "agua", r: "Água", s: "ao longo do dia" }, { k: "treino", r: "Treino", s: "do plano ou registrado" },
+    { k: "remedios", r: "Remédios", s: "cada dose no horário" }, { k: "consultas", r: "Consultas e exames", s: "no dia marcado" },
+    { k: "habitos", r: "Hábitos", s: "os previstos para o dia" }, { k: "jejum", r: "Jejum", s: "quando houver um em andamento" }
   ];
   function cartaoRotina(d) {
     const r = d.config.rotina;
@@ -223,16 +224,16 @@
     return UI.card({ titulo: "Rotina do dia", sub: "horários e o que aparece em “Seu dia”, na tela Hoje", id: "sec-rotina", corpo: `<div class="pad ajustes-rotina">
       <div class="ap-rot">Horários</div>
       <div class="horas-grade">
-        ${campoHora("acordar", "⏰ Acordar")}${campoHora("dormir", "🛏️ Dormir")}${campoHora("treino", "🏋️ Treino")}${campoHora("checkin", "🙂 Check-in")}
-        ${N.TIPOS_REFEICAO.map((t) => campoHora(t, (N.EMOJI_REFEICAO[t] || "") + " " + (N.TIPO_CURTO[t] || t))).join("")}
+        ${campoHora("acordar", "Acordar")}${campoHora("dormir", "Dormir")}${campoHora("treino", "Treino")}${campoHora("checkin", "Humor")}
+        ${N.TIPOS_REFEICAO.map((t) => campoHora(t, N.TIPO_CURTO[t] || t)).join("")}
       </div>
       <div class="ap-rot">Refeições do seu dia</div>
-      <div class="chips" id="rotinaRefeicoes">${N.TIPOS_REFEICAO.map((t) => `<label class="chip"><input type="checkbox" value="${esc(t)}" data-mudar="rotina-refeicao"${r.refeicoesDoDia.indexOf(t) !== -1 ? " checked" : ""}><span>${N.EMOJI_REFEICAO[t] || ""} ${esc(t)}</span></label>`).join("")}</div>
-      <p class="ajuda">As marcadas aparecem no roteiro mesmo sem estarem planejadas, para registrar com um toque.</p>
+      <div class="chips" id="rotinaRefeicoes">${N.TIPOS_REFEICAO.map((t) => `<label class="chip"><input type="checkbox" value="${esc(t)}" data-mudar="rotina-refeicao"${r.refeicoesDoDia.indexOf(t) !== -1 ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}</div>
+      <p class="ajuda">As marcadas aparecem em “Seu dia” mesmo sem estarem planejadas.</p>
       <div class="ap-rot">Pesagem</div>
       <div class="linha-campos">${seg("rotina-peso", [{ k: "diario", r: "Todo dia" }, { k: "semanal", r: "Uma vez por semana" }, { k: "nao", r: "Não mostrar" }], r.mostrar.peso)}
         ${r.mostrar.peso === "semanal" ? `<select class="sel" data-mudar="rotina-dia-peso">${UI.opcoes([1, 2, 3, 4, 5, 6, 7].map((v) => ({ v, r: N.NOMES_DIA[v] })), r.mostrar.diaPesagem || 1)}</select>` : ""}</div>
-      <div class="ap-rot">Mostrar no roteiro</div>
+      <div class="ap-rot">Mostrar em “Seu dia”</div>
       <div class="lista-interruptores">${ITENS_ROTEIRO.map((i) => interruptor("rot_" + i.k, i.r, r.mostrar[i.k] !== false, i.s, `data-mudar="rotina-mostrar" data-k="${i.k}"`)).join("")}</div>
       <p class="rodape-card"><button class="link-acao" data-acao="rotina-padrao">Voltar aos horários padrão</button></p>
     </div>` });

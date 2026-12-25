@@ -29,6 +29,11 @@
  *   remedios        (remédios/suplem.) dose, horários, dias, estoque
  *   doses           (doses do dia)     remedioId + data + horário + status
  *   jejuns          (jejum)            início, fim, meta em horas
+ *   sinais          vital signs        pressão, glicemia, batimentos, temperatura, oxigênio
+ *   consultas       appointments       médico, data, hora, local, perguntas, o que foi dito
+ *   exames          lab results        nome, data, valor, unidade, referência
+ *   vacinas         vaccines           nome, dose, data, próxima
+ *   ficha           medical id         tipo sanguíneo, alergias, condições, contatos (objeto único)
  *   notificacoes    notifications      estado (lida) dos alertas gerados
  *   config          settings           preferências, alertas, integração
  *
@@ -76,6 +81,9 @@
     remedioEstoque: "Remédio acabando",
     jejumMeta: "Jejum atingiu a meta",
     checkinPendente: "Check-in do dia pendente",
+    sinalForaDaFaixa: "Pressão ou glicemia fora da faixa",
+    consultaProxima: "Consulta ou exame chegando",
+    vacinaProxima: "Dose de vacina chegando",
     conquistaNova: "Nova conquista desbloqueada"
   };
   // horários do dia (Ajustes → Rotina): usados no roteiro "Seu dia",
@@ -87,7 +95,7 @@
         "Lanche da tarde": "16:00", "Jantar": "20:00", "Ceia": "22:00", treino: "18:00", checkin: "21:00", dormir: "23:00"
       },
       refeicoesDoDia: ["Café da manhã", "Almoço", "Lanche da tarde", "Jantar"],
-      mostrar: { peso: "diario", diaPesagem: 1, agua: true, treino: true, sono: true, humor: true, remedios: true, habitos: true, jejum: true }
+      mostrar: { peso: "diario", diaPesagem: 1, agua: true, treino: true, sono: true, humor: true, remedios: true, consultas: true, habitos: true, jejum: true }
     };
   }
   function aparenciaPadrao() {
@@ -95,18 +103,18 @@
   }
   // áreas do app que cada pessoa usa, abas do celular e a tela Hoje
   function areasPadrao() {
-    return { evolucao: true, alimentacao: true, academia: true, bemestar: true, checkin: true, habitos: true, remedios: true, jejum: true, compras: true, metas: true, relatorios: true };
+    return { evolucao: true, alimentacao: true, academia: true, saude: true, remedios: true, sinais: true, prontuario: true, bemestar: true, checkin: true, habitos: true, jejum: true, compras: true, metas: true, relatorios: true };
   }
   function hojePadrao() {
-    return { cartoes: ["semana", "aneis", "destaques", "seudia", "insights", "progresso"], ocultos: [],
-      tiles: ["treinos", "peso", "sono", "gasto", "estoque", "conquistas"], tilesOcultos: [], recolherFeitos: true };
+    return { cartoes: ["aneis", "seudia", "semana", "destaques", "insights", "progresso"], ocultos: [], arco: true, v: 5,
+      tiles: ["treinos", "peso", "sono", "pressao", "gasto", "estoque", "conquistas"], tilesOcultos: [], recolherFeitos: true };
   }
   // navegação: tela que abre, ordem do menu, botão + e atalhos de teclado
   function navegacaoPadrao() {
     return { telaInicial: "dashboard", ordemMenu: [], fabLado: "direita", fabOrdem: [], fabOcultos: [], teclado: true, deslizar: true };
   }
   function lembretesPadrao() {
-    return { ativos: false, remedios: true, habitos: true, checkin: true, agua: false, aguaIntervalo: 2 };
+    return { ativos: false, remedios: true, consultas: true, habitos: true, checkin: true, agua: false, aguaIntervalo: 2, selo: true };
   }
   function configPadrao() {
     const alertas = {};
@@ -139,7 +147,8 @@
       navegacao: navegacaoPadrao(),
       dicas: { ativo: true, ocultaEm: null, salto: 0 }, // "dica do dia" na tela Hoje
       descanso: { segundos: 60, auto: true, som: true }, // cronômetro de descanso no treino
-      treino: { passoCarga: 2.5 } // quanto os botões − e + mudam a carga
+      treino: { passoCarga: 2.5 }, // quanto os botões − e + mudam a carga
+      sinais: { diabetes: false }  // com diabetes, a glicemia usa as metas de tratamento
     };
   }
   function esquemaVazio() {
@@ -153,12 +162,13 @@
       pesagens: [], medidas: [], fotos: [],
       metas: [], produtos: [],
       bemEstar: [], habitos: [], habitoRegistros: [], remedios: [], doses: [], jejuns: [],
+      sinais: [], consultas: [], exames: [], vacinas: [], ficha: {},
       notificacoes: [],
       config: configPadrao(),
       atualizadoEm: null
     };
   }
-  const COLECOES = ["alimentos", "refeicoes", "refeicaoItens", "favoritas", "agua", "compras", "estoque", "fichas", "exercicios", "treinos", "series", "planoSemanal", "pesagens", "medidas", "fotos", "produtos", "metas", "bemEstar", "habitos", "habitoRegistros", "remedios", "doses", "jejuns", "notificacoes"];
+  const COLECOES = ["alimentos", "refeicoes", "refeicaoItens", "favoritas", "agua", "compras", "estoque", "fichas", "exercicios", "treinos", "series", "planoSemanal", "pesagens", "medidas", "fotos", "produtos", "metas", "bemEstar", "habitos", "habitoRegistros", "remedios", "doses", "jejuns", "sinais", "consultas", "exames", "vacinas", "notificacoes"];
 
   function perfil(d) { return d.usuarios[0]; }
 
@@ -287,7 +297,15 @@
     d.config.aparencia = Object.assign({}, cfg.aparencia, (d.config && d.config.aparencia) || {});
     d.config.lembretes = Object.assign({}, cfg.lembretes, (d.config && d.config.lembretes) || {});
     d.config.backup = Object.assign({}, cfg.backup, (d.config && d.config.backup) || {});
-    d.config.areas = Object.assign({}, cfg.areas, (d.config && d.config.areas) || {});
+    const areasAntes = (d.config && d.config.areas) || {};
+    d.config.areas = Object.assign({}, cfg.areas, areasAntes);
+    // versões até a 4.3 não tinham a tela Saúde, e Remédios ficava dentro de Bem-estar
+    if (areasAntes.bemestar !== undefined && areasAntes.saude === undefined) {
+      if (d.config.perfilUso === "crianca") d.config.areas.saude = false;
+      if (areasAntes.bemestar === false) d.config.areas.remedios = false;
+    }
+    if (!d.ficha || typeof d.ficha !== "object" || Array.isArray(d.ficha)) d.ficha = {};
+    d.config.sinais = Object.assign({}, cfg.sinais, (d.config && d.config.sinais) || {});
     if (!Array.isArray(d.config.abas) || !d.config.abas.length) d.config.abas = cfg.abas;
     d.config.navegacao = Object.assign({}, cfg.navegacao, (d.config && d.config.navegacao) || {});
     ["ordemMenu", "fabOrdem", "fabOcultos"].forEach((k) => { if (!Array.isArray(d.config.navegacao[k])) d.config.navegacao[k] = []; });
@@ -297,6 +315,11 @@
     if (!d.config.tutoriais || typeof d.config.tutoriais !== "object") d.config.tutoriais = {};
     const hj = (d.config && d.config.hoje) || {};
     d.config.hoje = Object.assign({}, cfg.hoje, hj);
+    // quem nunca mexeu na ordem da tela Hoje recebe a ordem nova; quem mexeu fica com a sua
+    if (hj.cartoes && hj.v !== 5) {
+      if (hj.cartoes.join() === "semana,aneis,destaques,seudia,insights,progresso") d.config.hoje.cartoes = cfg.hoje.cartoes.slice();
+      d.config.hoje.v = 5;
+    }
     // cartões novos de versões futuras entram no fim da lista
     cfg.hoje.cartoes.forEach((k) => { if (d.config.hoje.cartoes.indexOf(k) === -1) d.config.hoje.cartoes.push(k); });
     cfg.hoje.tiles.forEach((k) => { if (d.config.hoje.tiles.indexOf(k) === -1) d.config.hoje.tiles.push(k); });
@@ -341,15 +364,26 @@
     }
   }
 
+  let avisouBloqueio = false;
   function salvarDados(dados, semNotificar, semCarimbo) {
     cache = dados;
     N.novaGeracao();
     if (!semCarimbo) dados.atualizadoEm = new Date().toISOString();
+    const texto = JSON.stringify(dados);
     try {
-      gravarBruto(JSON.stringify(dados));
+      gravarBruto(texto);
     } catch (e) {
-      console.error("Não foi possível salvar os dados:", e);
-      if (global.UI && global.UI.toast) global.UI.toast("Não consegui salvar — armazenamento cheio ou bloqueado.");
+      // sem espaço: as cópias antigas de migração são as primeiras a sair
+      try {
+        [CHAVE + ":antes-da-v" + VERSAO, CHAVE + ":corrompido"].forEach((k) => localStorage.removeItem(k));
+        gravarBruto(texto);
+      } catch (e2) {
+        console.error("Não foi possível salvar os dados:", e2);
+        // armazenamento bloqueado (aba anônima, cookies desligados) não é o mesmo que cheio: avisa uma vez
+        const bloqueado = e2 && (e2.name === "SecurityError" || e2.name === "TypeError");
+        if (global.UI && global.UI.toast && !(bloqueado && avisouBloqueio)) global.UI.toast(bloqueado ? "Este navegador não deixa guardar dados, como numa aba anônima. O que você registrar aqui some ao fechar." : "O espaço do navegador acabou e esta alteração não foi salva. Faça um backup agora em Ajustes e apague registros antigos.");
+        if (bloqueado && global.UI && global.UI.toast) avisouBloqueio = true;
+      }
     }
     if (!semNotificar) notificar();
   }
@@ -392,7 +426,9 @@
     bemEstar: { rotulo: "Sono, humor e passos", colecoes: ["bemEstar"], ajuda: "Os check-ins diários de sono, humor, energia, estresse e passos." },
     habitos: { rotulo: "Hábitos e desafios", colecoes: ["habitos", "habitoRegistros"], ajuda: "Os hábitos cadastrados e todas as marcações." },
     remedios: { rotulo: "Remédios e doses", colecoes: ["remedios", "doses"], ajuda: "Os remédios e suplementos cadastrados e o histórico de doses." },
-    jejuns: { rotulo: "Jejuns", colecoes: ["jejuns"], ajuda: "O histórico de jejuns." }
+    jejuns: { rotulo: "Jejuns", colecoes: ["jejuns"], ajuda: "O histórico de jejuns." },
+    sinais: { rotulo: "Pressão, glicemia e sinais", colecoes: ["sinais"], ajuda: "Todas as medições de pressão, glicemia, batimentos, temperatura e oxigênio." },
+    prontuario: { rotulo: "Consultas, exames e vacinas", colecoes: ["consultas", "exames", "vacinas"], ajuda: "As consultas, os resultados de exames e as vacinas. A ficha médica continua." }
   };
   function apagarGrupo(d, chave) {
     const g = GRUPOS_EXCLUSAO[chave];
@@ -422,16 +458,17 @@
   function validarBackup(obj) {
     return !!(obj && typeof obj === "object" && Array.isArray(obj.usuarios));
   }
-  function importarDados(arquivo) {
+  // só lê e confere o arquivo; quem troca os dados é o Backup.confirmarRestauracao
+  function lerBackup(arquivo) {
     return new Promise((resolve, reject) => {
       const leitor = new FileReader();
       leitor.onload = () => {
         let obj;
         try { obj = JSON.parse(leitor.result); } catch (e) {
-          reject(new Error("Não consegui ler esse arquivo. Verifique se é o JSON exportado pelo próprio sistema.")); return;
+          reject(new Error("Não consegui ler esse arquivo. Escolha o .json que o app baixou no backup.")); return;
         }
         if (!validarBackup(obj)) { reject(new Error("Esse arquivo não parece ser um backup do Meu Controle.")); return; }
-        resolve(global.Armazenamento.substituir(obj)); // passa pela cópia de segurança (backup.js)
+        resolve(obj);
       };
       leitor.onerror = () => reject(new Error("Falha ao ler o arquivo."));
       leitor.readAsText(arquivo);
@@ -453,7 +490,7 @@
   global.Armazenamento = {
     VERSAO, COLECOES, TIPOS_ALERTA, GRUPOS_EXCLUSAO,
     carregarDados, salvarDados, substituir, resetCompleto, limparRegistros, apagarGrupo,
-    perfil, carregarExemplo, exportarDados, importarDados, validarBackup, baixarArquivo, usoArmazenamento,
+    perfil, carregarExemplo, exportarDados, lerBackup, validarBackup, baixarArquivo, usoArmazenamento,
     esquemaVazio, configPadrao, areasPadrao, hojePadrao, rotinaPadrao, aparenciaPadrao, lembretesPadrao, migrarV1, normalizar,
     novoId: N.novoId, hoje: N.hoje, isoLocal: N.isoLocal, aoMudar
   };

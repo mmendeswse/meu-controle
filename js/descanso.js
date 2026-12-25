@@ -1,8 +1,8 @@
 /**
  * descanso.js
  * -----------------------------------------------------------------------
- * Cronômetro de descanso do treino. Aparece na tela de um treino aberto:
- * começa sozinho quando um exercício é marcado como feito (dá para
+ * Cronômetro de descanso do treino. A tela de um treino aberto mostra o
+ * cartão (Descanso.cartao): começa sozinho quando um exercício é marcado como feito (dá para
  * desligar), usa o descanso cadastrado no exercício da ficha quando há um,
  * e no fim vibra e apita. Enquanto conta, uma pílula flutuante mostra o
  * tempo em qualquer tela do app.
@@ -78,7 +78,7 @@
       const ap = App().dados().config.aparencia || {};
       if (ap.vibrar !== false && navigator.vibrate) { try { navigator.vibrate([220, 120, 220]); } catch (e) { /* sem suporte */ } }
       bip();
-      UI.toast("⏱️ Descanso terminou — próxima série!");
+      UI.toast("Descanso terminou. Próxima série!");
     }
     desenhar();
   }
@@ -89,34 +89,28 @@
     document.querySelectorAll("[data-ds='barra']").forEach((e) => { e.style.width = p.toFixed(1) + "%"; });
   }
 
-  function htmlBarra() {
+  // cartão da tela de treino (paginas/academia.js)
+  function miolo() {
     const c = cfg(), on = rodando(), s = on ? resta() : c.segundos;
-    return `<span class="ds-ic">⏱️</span>
-      <div class="ds-txt"><small>${on ? "Descansando" : "Descanso"}</small><b data-ds="tempo">${fmt(s)}</b></div>
-      ${on ? `<span class="ds-trilho"><i data-ds="barra" style="width:${(st.total ? (1 - s / st.total) * 100 : 0).toFixed(1)}%"></i></span>
-        <div class="ds-botoes"><button class="btn pequeno" data-acao="descanso-mais">+15 s</button><button class="btn pequeno" data-acao="descanso-parar">Parar</button></div>`
-      : `<div class="ds-presets" role="radiogroup" aria-label="Tempo de descanso">${PRESETS.map((p) => `<button role="radio" aria-checked="${p === c.segundos}" class="${p === c.segundos ? "ativo" : ""}" data-acao="descanso-tempo" data-s="${p}">${rot(p)}</button>`).join("")}</div>
-        <div class="ds-botoes"><button class="btn pequeno primario" data-acao="descanso-iniciar">Iniciar</button></div>
-        <div class="ds-opcoes"><label class="ds-auto"><input type="checkbox" data-mudar="descanso-auto"${c.auto !== false ? " checked" : ""}> começar ao marcar um exercício</label>
-          <label class="ds-auto"><input type="checkbox" data-mudar="descanso-som"${c.som !== false ? " checked" : ""}> som no fim</label>
-          <label class="ds-auto">botões de carga: <select class="ds-passo" data-mudar="passo-carga" aria-label="Quanto os botões − e + mudam a carga">${[1, 2, 2.5, 5].map((v) => `<option value="${v}"${v === passoCarga() ? " selected" : ""}>± ${String(v).replace(".", ",")} kg</option>`).join("")}</select></label></div>`}`;
+    return `<div class="ds-topo"><b data-ds="tempo">${fmt(s)}</b><span>${on ? "descansando" : "de descanso"}</span></div>
+      ${on ? `<span class="progresso"><i data-ds="barra" style="width:${(st.total ? (1 - s / st.total) * 100 : 0).toFixed(1)}%"></i></span>
+        <div class="botoes-linha"><button class="btn" data-acao="descanso-mais">+15 s</button><button class="btn" data-acao="descanso-parar">Parar</button></div>`
+      : `<div class="seg-opcoes" role="radiogroup" aria-label="Tempo de descanso">${PRESETS.map((p) => `<button role="radio" aria-checked="${p === c.segundos}" class="${p === c.segundos ? "ativo" : ""}" data-acao="descanso-tempo" data-s="${p}">${rot(p)}</button>`).join("")}</div>
+        <div class="botoes-linha"><button class="btn primario" data-acao="descanso-iniciar">Começar descanso</button></div>
+        <details class="dobra"><summary>Opções${UI.svg("baixo")}</summary><div class="lista-interruptores">${global.Personalizar.interruptor("ds_auto", "Começar sozinho", c.auto !== false, "Quando você marca um exercício.", 'data-mudar="descanso-auto"')}${global.Personalizar.interruptor("ds_som", "Som no fim", c.som !== false, "", 'data-mudar="descanso-som"')}
+          <label class="linha-sel"><span><b>Botões de carga</b><small>quanto o − e o + mudam</small></span><select class="sel" data-mudar="passo-carga">${[1, 2, 2.5, 5].map((v) => `<option value="${v}"${v === passoCarga() ? " selected" : ""}>${String(v).replace(".", ",")} kg</option>`).join("")}</select></label></div></details>`}`;
   }
+  function cartao() { return `<section class="card descanso${rodando() ? " rodando" : ""}" id="descanso" aria-label="Cronômetro de descanso"><h2>Descanso</h2><div class="ds-miolo">${miolo()}</div></section>`; }
   function desenhar() {
-    const noTreino = App().rota().secao === "treino";
-    let barra = document.querySelector("#conteudo .descanso");
-    if (noTreino && !barra) {
-      const kpis = document.querySelector("#conteudo .kpi-row");
-      if (kpis) { barra = document.createElement("section"); barra.className = "descanso"; barra.setAttribute("aria-label", "Cronômetro de descanso"); kpis.insertAdjacentElement("beforebegin", barra); }
-    }
-    if (barra) { barra.classList.toggle("rodando", rodando()); barra.innerHTML = htmlBarra(); }
+    const c = document.getElementById("descanso");
+    if (c) { c.classList.toggle("rodando", rodando()); global.Morfar(c.querySelector(".ds-miolo"), miolo()); }
     // pílula flutuante: o tempo à vista em qualquer tela enquanto conta
     let pil = document.getElementById("descansoPilula");
     if (rodando()) {
       if (!pil) { pil = document.createElement("div"); pil.id = "descansoPilula"; pil.className = "descanso-pilula"; document.body.appendChild(pil); }
-      pil.innerHTML = `<button class="dp-tempo" data-acao="descanso-ver" aria-label="Descanso — ver o treino">⏱️ <b data-ds="tempo">${fmt(resta())}</b></button><button class="dp-x" data-acao="descanso-parar" aria-label="Parar o descanso">✕</button>`;
+      pil.innerHTML = `<button class="dp-tempo" data-acao="descanso-ver" aria-label="Descanso, ver o treino">${UI.svg("relogio")}<b data-ds="tempo">${fmt(resta())}</b></button><button class="dp-x" data-acao="descanso-parar" aria-label="Parar o descanso">${UI.svg("fechar")}</button>`;
     } else if (pil) pil.remove();
   }
-  App().aoRenderizar(() => desenhar());
 
   // começa sozinho quando um exercício pendente é marcado como feito
   // (este ouvinte roda antes do app trocar o status)
@@ -143,8 +137,8 @@
   App().registrarMudancas({
     "descanso-auto": (el) => { cfg().auto = el.checked; A.salvarDados(App().dados(), true, true); },
     "descanso-som": (el) => { cfg().som = el.checked; A.salvarDados(App().dados(), true, true); },
-    "passo-carga": (el) => { const d = App().dados(); d.config.treino = Object.assign({}, d.config.treino, { passoCarga: Number(el.value) || 2.5 }); App().salvar("Botões de carga: ± " + String(el.value).replace(".", ",") + " kg.", { semIntegracao: true }); }
+    "passo-carga": (el) => { const d = App().dados(); d.config.treino = Object.assign({}, d.config.treino, { passoCarga: Number(el.value) || 2.5 }); App().salvar(null, { semIntegracao: true }); }
   });
 
-  global.Descanso = { iniciar, parar, rodando, lerDescanso };
+  global.Descanso = { iniciar, parar, rodando, lerDescanso, cartao };
 })(window);

@@ -17,39 +17,43 @@
 
   // seções do menu e a área que controla cada uma (Hoje e Ajustes sempre aparecem)
   const SECOES = [
-    { k: "dashboard", r: "Hoje", s: "Roteiro e números do dia" },
-    { k: "evolucao", r: "Corpo", s: "Peso, medidas e composição", area: "evolucao" },
+    { k: "dashboard", r: "Hoje", s: "O seu dia, na ordem dos horários" },
+    { k: "evolucao", r: "Corpo", s: "Peso, medidas e fotos", area: "evolucao" },
     { k: "alimentacao", r: "Alimentação", curto: "Comer", s: "Diário, cardápio e alimentos", area: "alimentacao" },
     { k: "academia", r: "Treino", s: "Treinos, fichas e cargas", area: "academia" },
-    { k: "bemestar", r: "Bem-estar", s: "Sono, humor, hábitos, remédios e jejum", area: "bemestar" },
+    { k: "saude", r: "Saúde", s: "Remédios, pressão, consultas, exames e vacinas", area: "saude" },
+    { k: "bemestar", r: "Bem-estar", s: "Sono, humor, hábitos e jejum", area: "bemestar" },
     { k: "compras", r: "Compras", s: "Lista, estoque e gastos com comida", area: "compras" },
     { k: "metas", r: "Metas", s: "Metas e conquistas", area: "metas" },
-    { k: "relatorios", r: "Relatórios", s: "Insights e resumos do período", area: "relatorios" },
+    { k: "relatorios", r: "Relatórios", s: "Resumo do período e exportação", area: "relatorios" },
     { k: "configuracoes", r: "Ajustes", s: "Aparência, rotina, backup e dados" }
   ];
   const AREAS = [
-    { k: "evolucao", r: "⚖️ Corpo", s: "peso, medidas, IMC" },
-    { k: "alimentacao", r: "🍽️ Alimentação", s: "calorias, macros, cardápio e água" },
-    { k: "academia", r: "🏋️ Treino", s: "fichas, treinos e cargas" },
-    { k: "bemestar", r: "💚 Bem-estar", s: "a tela com as partes abaixo", filhos: ["checkin", "habitos", "remedios", "jejum"] },
-    { k: "checkin", r: "😴 Sono e humor", s: "check-in diário", pai: "bemestar" },
-    { k: "habitos", r: "✅ Hábitos e desafios", s: "", pai: "bemestar" },
-    { k: "remedios", r: "💊 Remédios e suplementos", s: "", pai: "bemestar" },
-    { k: "jejum", r: "⏳ Jejum", s: "", pai: "bemestar" },
-    { k: "compras", r: "🛒 Compras", s: "lista do mês, estoque e gastos" },
-    { k: "metas", r: "🎯 Metas e conquistas", s: "" },
-    { k: "relatorios", r: "📊 Relatórios", s: "resumos e exportação" }
+    { k: "evolucao", ic: "evolucao", r: "Corpo", s: "peso, medidas, IMC e fotos" },
+    { k: "alimentacao", ic: "alimentacao", r: "Alimentação", s: "calorias, macros, cardápio e água" },
+    { k: "academia", ic: "academia", r: "Treino", s: "fichas, treinos e cargas" },
+    { k: "saude", ic: "saude", r: "Saúde", s: "a tela com as partes abaixo", filhos: ["remedios", "sinais", "prontuario"] },
+    { k: "remedios", r: "Remédios e suplementos", s: "horários, doses e estoque", pai: "saude" },
+    { k: "sinais", r: "Pressão, glicemia e sinais", s: "medições com a faixa de referência", pai: "saude" },
+    { k: "prontuario", r: "Consultas, exames e vacinas", s: "e a ficha médica", pai: "saude" },
+    { k: "bemestar", ic: "bemestar", r: "Bem-estar", s: "a tela com as partes abaixo", filhos: ["checkin", "habitos", "jejum"] },
+    { k: "checkin", r: "Sono e humor", s: "check-in diário", pai: "bemestar" },
+    { k: "habitos", r: "Hábitos e desafios", s: "", pai: "bemestar" },
+    { k: "jejum", r: "Jejum", s: "", pai: "bemestar" },
+    { k: "compras", ic: "compras", r: "Compras", s: "lista do mês, estoque e gastos" },
+    { k: "metas", ic: "metas", r: "Metas e conquistas", s: "" },
+    { k: "relatorios", ic: "relatorios", r: "Relatórios", s: "resumos e exportação" }
   ];
   const tudo = (v) => { const o = {}; AREAS.forEach((a) => { o[a.k] = v; }); return o; };
   const PRESETS = [
-    { k: "completo", ic: "🌟", r: "Completo", s: "Tudo ligado: corpo, alimentação, treino, bem-estar, compras e metas.",
+    { k: "completo", ic: "grade", r: "Completo", s: "Tudo ligado.",
       areas: tudo(true), abas: ["dashboard", "alimentacao", "academia", "evolucao"], peso: "diario" },
-    { k: "saude", ic: "🩺", r: "Saúde e remédios", s: "Remédios, sono e humor, hábitos e peso uma vez por semana. Ótimo para os avós.",
-      areas: Object.assign(tudo(false), { evolucao: true, bemestar: true, checkin: true, habitos: true, remedios: true, metas: true }), abas: ["dashboard", "bemestar", "evolucao", "metas"], peso: "semanal", fonte: "grande" },
-    { k: "crianca", ic: "🧒", r: "Criança ou adolescente", s: "Hábitos, água, sono, humor e conquistas — sem peso, calorias, dietas ou jejum.",
+    { k: "saude", ic: "saude", r: "Saúde e remédios", s: "Remédios, pressão, consultas, sono e peso uma vez por semana, com letra maior. Bom para os avós.",
+      areas: Object.assign(tudo(false), { evolucao: true, saude: true, remedios: true, sinais: true, prontuario: true, bemestar: true, checkin: true, habitos: true, metas: true }), abas: ["dashboard", "saude", "bemestar", "evolucao"], peso: "semanal", fonte: "grande" },
+    { k: "crianca", ic: "humor", r: "Criança ou adolescente", s: "Hábitos, água, sono, humor e conquistas. Sem peso, calorias, dietas ou jejum.",
       areas: Object.assign(tudo(false), { bemestar: true, checkin: true, habitos: true, metas: true }), abas: ["dashboard", "bemestar", "metas", "configuracoes"], peso: "nao", crianca: true },
-    { k: "fitness", ic: "💪", r: "Fitness", s: "Treino, alimentação, corpo, jejum e compras — sem a parte de remédios.",
-      areas: Object.assign(tudo(true), { remedios: false }), abas: ["dashboard", "alimentacao", "academia", "evolucao"], peso: "diario" }
+    { k: "fitness", ic: "academia", r: "Fitness", s: "Treino, alimentação, corpo, jejum e compras, sem a tela Saúde.",
+      areas: Object.assign(tudo(true), { saude: false, remedios: false, sinais: false, prontuario: false }), abas: ["dashboard", "alimentacao", "academia", "evolucao"], peso: "diario" }
   ];
 
   function area(d, k) {
@@ -63,11 +67,14 @@
   // tipo de alerta → área (alertas de áreas desligadas não aparecem)
   const AREA_ALERTA = { treinoNaoRealizado: "academia", pesoSemRegistro: "evolucao", estoqueBaixo: "compras", itemImportante: "compras", metaAtrasada: "metas",
     refeicaoPlanejada: "alimentacao", aguaAbaixo: "alimentacao", proteinaAbaixo: "alimentacao", mudancaRelevante: "evolucao",
-    remedioAtrasado: "remedios", remedioEstoque: "remedios", jejumMeta: "jejum", checkinPendente: "checkin", conquistaNova: "metas" };
+    remedioAtrasado: "remedios", remedioEstoque: "remedios", jejumMeta: "jejum", checkinPendente: "checkin", conquistaNova: "metas",
+    sinalForaDaFaixa: "sinais", consultaProxima: "prontuario", vacinaProxima: "prontuario" };
   // rota de um insight → área
   function areaDaRota(rota) {
     const r = String(rota || "");
-    if (r.indexOf("bemestar/remedios") === 0) return "remedios";
+    if (r.indexOf("saude/remedios") === 0 || r.indexOf("bemestar/remedios") === 0) return "remedios";
+    if (r.indexOf("saude/sinais") === 0) return "sinais";
+    if (r.indexOf("saude") === 0) return "prontuario";
     if (r.indexOf("bemestar/habitos") === 0) return "habitos";
     if (r.indexOf("bemestar/jejum") === 0) return "jejum";
     if (r.indexOf("bemestar") === 0) return "checkin";
@@ -80,10 +87,7 @@
   // ---------------------------------------------------------------------
   // navegação: barra lateral, abas do celular, menu "Mais" e botão +
   // ---------------------------------------------------------------------
-  function iconeDe(k) {
-    const b = document.querySelector(`#navPrincipal button[data-secao="${k}"] svg`);
-    return b ? b.outerHTML : "";
-  }
+  function iconeDe(k) { return UI.svg(k); }
   // ordem do menu escolhida em Ajustes → Navegação (Hoje sempre primeiro, Ajustes sempre por último)
   function ordem(d) {
     const pad = SECOES.map((s) => s.k), meio = pad.filter((k) => k !== "dashboard" && k !== "configuracoes");
@@ -106,38 +110,42 @@
     global.Areas.maisAtuais = visiveis.filter((k) => abas.indexOf(k) === -1);
     if (ass === assinatura) return;
     assinatura = ass;
-    const botoes = {};
-    nav.querySelectorAll("button[data-secao]").forEach((b) => { b.hidden = visiveis.indexOf(b.dataset.secao) === -1; botoes[b.dataset.secao] = b; });
-    ord.forEach((k) => { if (botoes[k]) nav.appendChild(botoes[k]); });
-    const tab = document.getElementById("tabBar");
-    if (tab) tab.innerHTML = abas.map((k) => { const s = SECOES.find((x) => x.k === k); return `<button data-secao="${k}" class="tab-${k}">${iconeDe(k)}<span>${esc(s.curto || s.r)}</span></button>`; }).join("") +
-      `<button data-mais class="tab-mais" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span>Mais</span></button>`;
-    const sheet = document.getElementById("maisSheet");
-    if (sheet) {
-      const instalar = sheet.querySelector("[data-instalar]");
-      sheet.innerHTML = `<div class="mais-alca"></div>` + global.Areas.maisAtuais.map((k) => { const s = SECOES.find((x) => x.k === k); return `<button data-secao="${k}" class="mais-item it-${k}"><i>${iconeDe(k)}</i><span><b>${esc(s.r)}</b><small>${esc(s.s)}</small></span></button>`; }).join("");
-      if (instalar) sheet.insertBefore(instalar, sheet.querySelector(".it-configuracoes"));
-      sheet.insertAdjacentHTML("beforeend", `<div class="mais-extra"><button data-acao="busca-abrir"><i>${UI.svg("buscar")}</i>Buscar</button><button data-secao="ajuda"><i>?</i>Ajuda</button></div>`);
-    }
+    const sec = (k) => SECOES.find((x) => x.k === k);
+    nav.innerHTML = visiveis.map((k) => `<button class="nav-item" data-secao="${k}">${iconeDe(k)}<span>${esc(sec(k).r)}</span></button>`).join("");
+    document.getElementById("tabBar").innerHTML = abas.map((k) => `<button data-secao="${k}">${iconeDe(k)}<span>${esc(sec(k).curto || sec(k).r)}</span></button>`).join("") +
+      `<button data-mais aria-haspopup="true" aria-expanded="false">${UI.svg("menu")}<span>Mais</span></button>`;
+  }
+  // folha "Mais" (celular): todas as telas, o perfil, a busca e a ajuda
+  function preencherMais(d) {
+    const sheet = document.getElementById("maisSheet"), P = global.Personalizar, u = d.usuarios[0], r = global.App.rota().secao;
+    if (!sheet) return;
+    const T = global.Tutorial, tour = T && T.daTela(global.App.rota()), claro = P.temaEfetivo(d.config.aparencia) === "claro", inst = global.Instalar && global.Instalar.situacao() !== "instalado";
+    sheet.innerHTML = `<div class="alca"></div>
+      <button class="mais-perfil" data-acao="av-abrir"><span class="avatar" style="--av:${P.corHex(d.config.aparencia.avatarCor || "roxo")}">${P.avatarConteudo(d)}</span><span><b>${esc(u.nome && u.nome !== "Eu" ? u.nome : "Seu perfil")}</b><small>Trocar avatar</small></span></button>
+      <div class="mais-grade">${ordem(d).filter((k) => secaoVisivel(d, k)).map((k) => { const s = SECOES.find((x) => x.k === k); return `<button class="mais-item${r === k ? " ativo" : ""}" data-secao="${k}">${iconeDe(k)}<span>${esc(s.r)}</span></button>`; }).join("")}</div>
+      <div class="mais-linha"><button data-acao="busca-abrir">${UI.svg("buscar")}Buscar</button><button data-secao="ajuda">${UI.svg("ajuda")}Ajuda</button><button data-acao="tema-alternar">${UI.svg(claro ? "lua" : "sol")}${claro ? "Escuro" : "Claro"}</button></div>
+      ${tour && T.TOURS[tour] ? `<div class="mais-linha"><button data-acao="tour" data-k="${tour}">${UI.svg("play")}Como funciona esta tela</button></div>` : ""}
+      ${inst ? `<div class="mais-linha"><button data-acao="instalar-app">${UI.svg("download")}Instalar na tela de início</button></div>` : ""}
+      <p class="mais-versao">${esc(P.nomeApp(d))}, versão ${global.App.VERSAO_APP}</p>`;
   }
   // atalhos do botão + que dependem de cada área
-  const AREA_RAPIDO = { "rapido-peso": "evolucao", "rapido-refeicao": "alimentacao", "rapido-agua": null, "rapido-treino": "academia", "rapido-checkin": "checkin", "rapido-jejum": "jejum", "rapido-compra": "compras", "rapido-alimento": "alimentacao", "rapido-escanear": "alimentacao" };
+  const AREA_RAPIDO = { "rapido-peso": "evolucao", "rapido-refeicao": "alimentacao", "rapido-agua": null, "rapido-treino": "academia", "rapido-checkin": "checkin", "rapido-jejum": "jejum", "rapido-compra": "compras", "rapido-alimento": "alimentacao", "rapido-escanear": "alimentacao", "rapido-sinal": "sinais", "rapido-consulta": "prontuario" };
   function rapidoVisivel(d, acao) { const a = AREA_RAPIDO[acao]; return !a || area(d, a); }
 
   // ---------------------------------------------------------------------
   // tela Hoje: cartões e destaques
   // ---------------------------------------------------------------------
   const CARTOES = {
-    semana: { r: "Sua semana", s: "um anel por dia com quanto foi cumprido" },
-    aneis: { r: "Resumo do dia", s: "calorias, proteína e água", area: "alimentacao" },
-    destaques: { r: "Cartões de destaque", s: "treinos, peso, sono, gastos…" },
-    seudia: { r: "Seu dia", s: "o roteiro em ordem de horário" },
-    insights: { r: "Insights", s: "observações dos seus registros" },
-    progresso: { r: "Progresso do corpo", s: "primeiro → atual → meta", area: "evolucao" }
+    aneis: { r: "Comida e água", s: "calorias, proteína e água de hoje", area: "alimentacao" },
+    seudia: { r: "Seu dia", s: "a lista em ordem de horário" },
+    semana: { r: "Sua semana", s: "quanto de cada dia foi cumprido" },
+    destaques: { r: "Destaques", s: "treinos, peso, sono, gastos…" },
+    insights: { r: "Observações", s: "o que os seus registros mostram" },
+    progresso: { r: "Progresso do corpo", s: "primeira medida, atual e meta", area: "evolucao" }
   };
   const TILES = {
-    treinos: { r: "🏋️ Treinos", area: "academia" }, peso: { r: "⚖️ Peso", area: "evolucao" }, sono: { r: "😴 Sono", area: "checkin" },
-    gasto: { r: "🛒 Gasto no mês", area: "compras" }, estoque: { r: "📦 Estoque baixo", area: "compras" }, conquistas: { r: "🏆 Conquistas", area: "metas" }
+    treinos: { r: "Treinos", area: "academia" }, peso: { r: "Peso", area: "evolucao" }, sono: { r: "Sono", area: "checkin" }, pressao: { r: "Pressão", area: "sinais" },
+    gasto: { r: "Gasto no mês", area: "compras" }, estoque: { r: "Estoque baixo", area: "compras" }, conquistas: { r: "Conquistas", area: "metas" }
   };
   function cartoesHoje(d) {
     const h = d.config.hoje;
@@ -154,29 +162,35 @@
   const P = () => global.Personalizar;
   function cartaoAreas(d) {
     const atual = d.config.perfilUso;
-    return UI.card({ titulo: "O que você usa", sub: "desligue o que não faz sentido para você — os dados não são apagados", id: "sec-areas", corpo: `<div class="pad">
-      <div class="ap-rot" style="margin-top:0">Perfis prontos</div>
-      <div class="presets">${PRESETS.map((p) => `<button class="preset${atual === p.k ? " ativo" : ""}" data-acao="aplicar-perfil" data-k="${p.k}"><span class="pr-ic">${p.ic}</span><span><b>${esc(p.r)}</b><small>${esc(p.s)}</small></span></button>`).join("")}</div>
+    return UI.card({ titulo: "O que você usa", sub: "desligue o que não faz sentido para você; os dados não são apagados", id: "sec-areas", corpo: `<div class="pad">
+      <div class="ap-rot">Perfis prontos</div>
+      <div class="presets">${PRESETS.map((p) => `<button class="preset${atual === p.k ? " ativo" : ""}" data-acao="aplicar-perfil" data-k="${p.k}"><span class="pr-ic">${UI.svg(p.ic)}</span><span><b>${esc(p.r)}</b><small>${esc(p.s)}</small></span></button>`).join("")}</div>
       <div class="ap-rot">Áreas</div>
-      <div class="lista-interruptores areas-lista">${AREAS.map((a) => `<div class="${a.pai ? "area-filho" : ""}${a.pai && d.config.areas[a.pai] === false ? " desligado" : ""}">${P().interruptor("ar_" + a.k, a.r, d.config.areas[a.k] !== false, a.s, `data-mudar="area" data-k="${a.k}"${a.pai && d.config.areas[a.pai] === false ? " disabled" : ""}`)}</div>`).join("")}</div>
+      <div class="lista-interruptores areas-lista">${AREAS.map((a) => `<div class="${a.pai ? "area-filho" : ""}${a.pai && d.config.areas[a.pai] === false ? " desligado" : ""}">${P().interruptor("ar_" + a.k, esc(a.r), d.config.areas[a.k] !== false, a.s, `data-mudar="area" data-k="${a.k}"${a.pai && d.config.areas[a.pai] === false ? " disabled" : ""}`)}</div>`).join("")}</div>
       <p class="rodape-card">As abas do celular, a ordem do menu e o botão + ficam em <button class="link-acao" data-acao="ir" data-secao="configuracoes" data-param="navegacao">Navegação</button>.</p>
     </div>` });
+  }
+  // botões de subir e descer das listas em que a ordem é da pessoa
+  function setas(acao, k, i, total, rotulo, extra) {
+    const b = (delta, ic, r, fim) => `<button class="btn-ic" data-acao="${acao}" data-k="${k}" data-d="${delta}" ${extra || ""}${fim ? " disabled" : ""} aria-label="${r} ${esc(rotulo)}">${UI.svg(ic)}</button>`;
+    return `<span class="ord-botoes">${b(-1, "subir", "Subir", i === 0)}${b(1, "baixo", "Descer", i === total - 1)}</span>`;
   }
   function cartaoHoje(d) {
     const h = d.config.hoje;
     const linha = (k, def, i, total, oculto, tipo) => {
       const desl = def.area && !area(d, def.area);
-      return `<li class="${oculto || desl ? "oculto" : ""}"><span class="ord-txt"><b>${esc(def.r)}</b><small>${desl ? "área desligada" : esc(def.s || "")}</small></span>
-        <span class="ord-botoes"><button class="btn fantasma pequeno" data-acao="hoje-mover" data-tipo="${tipo}" data-k="${k}" data-d="-1"${i === 0 ? " disabled" : ""} aria-label="Subir">↑</button><button class="btn fantasma pequeno" data-acao="hoje-mover" data-tipo="${tipo}" data-k="${k}" data-d="1"${i === total - 1 ? " disabled" : ""} aria-label="Descer">↓</button>
-        <label class="interruptor sem-txt" title="${oculto ? "Mostrar" : "Esconder"}"><input type="checkbox" data-mudar="hoje-mostrar" data-tipo="${tipo}" data-k="${k}"${oculto ? "" : " checked"}${desl ? " disabled" : ""}><span class="int-trilho"><i></i></span></label></span></li>`;
+      return `<li class="${oculto || desl ? "oculto" : ""}" data-chave="hj-${k}"><span class="ord-txt"><b>${esc(def.r)}</b><small>${desl ? "área desligada" : esc(def.s || "")}</small></span>
+        ${setas("hoje-mover", k, i, total, def.r, `data-tipo="${tipo}"`)}
+        <label class="interruptor sem-txt" title="${oculto ? "Mostrar" : "Esconder"}"><input type="checkbox" data-mudar="hoje-mostrar" data-tipo="${tipo}" data-k="${k}"${oculto ? "" : " checked"}${desl ? " disabled" : ""} aria-label="Mostrar ${esc(def.r)}"><span class="int-trilho"><i></i></span></label></li>`;
     };
-    return UI.card({ titulo: "Tela Hoje", sub: "quais cartões aparecem e em que ordem", id: "sec-hoje", corpo: `<div class="pad">
+    return UI.card({ titulo: "Tela Hoje", sub: "o que aparece e em que ordem", id: "sec-hoje", corpo: `<div class="pad">
+      <div class="lista-interruptores">${P().interruptor("hj_arco", "Arco do dia", h.arco !== false, "O desenho do dia, com a próxima coisa a fazer, no topo da tela.", 'data-mudar="hoje-arco"')}</div>
       <ul class="ordenaveis">${h.cartoes.filter((k) => CARTOES[k]).map((k, i, l) => linha(k, CARTOES[k], i, l.length, h.ocultos.indexOf(k) !== -1, "cartao")).join("")}</ul>
-      <div class="ap-rot">Cartões de destaque</div>
+      <div class="ap-rot">Dentro de Destaques</div>
       <ul class="ordenaveis">${h.tiles.filter((k) => TILES[k]).map((k, i, l) => linha(k, TILES[k], i, l.length, h.tilesOcultos.indexOf(k) !== -1, "tile")).join("")}</ul>
-      <div class="lista-interruptores" style="margin-top:14px">${P().interruptor("hj_rec", "Recolher o que já foi feito", h.recolherFeitos !== false, "No “Seu dia”, os itens concluídos ficam guardados num botão — a lista mostra só o que falta.", 'data-mudar="hoje-recolher"')}</div>
+      <div class="lista-interruptores">${P().interruptor("hj_rec", "Recolher o que já foi feito", h.recolherFeitos !== false, "A lista do dia mostra só o que falta; o resto fica num botão.", 'data-mudar="hoje-recolher"')}</div>
       <div class="lista-interruptores">${P().interruptor("hj_dica", "Dica do dia", (d.config.dicas || {}).ativo !== false, "Um cartão pequeno com uma dica de uso por dia.", 'data-mudar="dica-ativo"')}</div>
-      <p class="rodape-card"><button class="link-acao" data-acao="hoje-padrao">Voltar ao padrão</button></p>
+      <div class="botoes-linha"><button class="btn pequeno" data-acao="hoje-padrao">Voltar ao padrão</button></div>
     </div>` });
   }
 
@@ -214,14 +228,14 @@
       const d = App().dados();
       d.config.areas[el.dataset.k] = el.checked;
       d.config.perfilUso = null;
-      // ligar uma parte do Bem-estar liga a tela; desligar todas, desliga
-      const be = AREAS.find((a) => a.k === "bemestar");
-      if (be.filhos.indexOf(el.dataset.k) !== -1 && el.checked) d.config.areas.bemestar = true;
+      // ligar uma parte liga também a tela em que ela fica
+      const x = AREAS.find((a) => a.k === el.dataset.k);
+      if (x && x.pai && el.checked) d.config.areas[x.pai] = true;
       salvarCfg();
     },
     "abas": (el) => {
       const marcadas = UI.chips("abasEscolha");
-      if (marcadas.length > 4) { el.checked = false; UI.toast("São 4 abas — desmarque uma antes."); return; }
+      if (marcadas.length > 4) { el.checked = false; UI.toast("São 4 abas. Desmarque uma antes."); return; }
       if (!marcadas.length) { el.checked = true; UI.toast("Deixe pelo menos uma aba."); return; }
       App().dados().config.abas = marcadas;
       salvarCfg();
@@ -233,8 +247,9 @@
       if (!el.checked && i === -1) lista.push(el.dataset.k);
       salvarCfg();
     },
+    "hoje-arco": (el) => { App().dados().config.hoje.arco = el.checked; salvarCfg(); },
     "hoje-recolher": (el) => { App().dados().config.hoje.recolherFeitos = el.checked; salvarCfg(); }
   });
 
-  global.Areas = { ordem, SECOES, AREAS, PRESETS, CARTOES, TILES, AREA_ALERTA, area, secaoVisivel, areaDaRota, aplicarNavegacao, rapidoVisivel, cartoesHoje, tilesHoje, cartaoAreas, cartaoHoje, aplicarPerfil, abasAtuais: null, maisAtuais: null };
+  global.Areas = { ordem, SECOES, AREAS, PRESETS, CARTOES, TILES, AREA_ALERTA, area, secaoVisivel, areaDaRota, aplicarNavegacao, preencherMais, rapidoVisivel, setas, cartoesHoje, tilesHoje, cartaoAreas, cartaoHoje, aplicarPerfil, abasAtuais: null, maisAtuais: null };
 })(window);

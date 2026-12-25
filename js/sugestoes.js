@@ -7,7 +7,8 @@
  * (café da manhã, almoço…), a combinação de alimentos que você mais
  * repete. Se ela apareceu pelo menos 2 vezes — ou se há uma favorita
  * desse tipo — vira um botão:
- *  - na tela Hoje, para a refeição da hora ("Café da manhã de sempre");
+ *  - na tela Hoje, para a refeição da hora ("Café da manhã de sempre"),
+ *    no meio do arco ou numa faixa;
  *  - no Diário, ao lado de cada refeição ainda vazia.
  * Um toque registra a refeição como feita (com "desfazer").
  * -----------------------------------------------------------------------
@@ -61,7 +62,7 @@
     const d = App().dados(), s = deSempre(d, tipo);
     if (!s) return;
     const futuro = data > N.hoje(0);
-    App().comDesfazer(`${N.EMOJI_REFEICAO[tipo] || ""} ${tipo} ${futuro ? "planejado" : "registrado"}: ${s.nomes.slice(0, 3).join(", ")}${s.nomes.length > 3 ? "…" : ""}.`, () => {
+    App().comDesfazer(`${tipo} ${futuro ? "planejado" : "registrado"}: ${s.nomes.slice(0, 3).join(", ")}${s.nomes.length > 3 ? "…" : ""}.`, () => {
       // aproveita uma refeição vazia já criada (ex.: planejada sem itens)
       let r = AL.refeicoesNoDia(d, data).find((x) => x.tipo === tipo && !AL.itensDe(d, x.id).length);
       if (!r) { r = { id: N.novoId(), usuarioId: d.usuarios[0].id, data, tipo, horario: N.HORARIO_SUGERIDO[tipo] || "", status: "Planejada", favoritaId: s.favoritaId, obs: "" }; d.refeicoes.push(r); }
@@ -78,20 +79,16 @@
     if (temNoDia(d, hj, tipo)) return "";
     const s = deSempre(d, tipo);
     if (!s) return "";
-    return `<section class="sempre" aria-label="Registro rápido">
-      <span class="sp-ic">${N.EMOJI_REFEICAO[tipo] || "🍽️"}</span>
-      <div class="sp-txt"><small>${s.vezes ? `${esc(tipo)} de sempre · ${s.vezes}× nos últimos ${DIAS} dias` : `${esc(tipo)} · sua favorita`}</small>
-        <b>${esc(s.nomes.slice(0, 4).join(", "))}${s.nomes.length > 4 ? "…" : ""}</b><span class="dim">${UI.numAuto(s.kcal, 0)} kcal</span></div>
-      <div class="sp-botoes"><button class="btn primario" data-acao="sempre-registrar" data-tipo="${esc(tipo)}" data-data="${hj}">Registrar</button>
-        <button class="btn fantasma pequeno" data-acao="nova-refeicao" data-data="${hj}" data-tipo="${esc(tipo)}" data-status="Realizada">Outra</button></div>
-    </section>`;
+    return UI.faixa({ chave: "faixa-sempre", icone: "refeicao", cor: "var(--c-comer)", titulo: esc(s.vezes ? `${tipo} de sempre` : `${tipo} favorito`),
+      texto: esc(s.nomes.map((x) => x.split(",")[0].toLowerCase()).slice(0, 4).join(", ")) + (s.nomes.length > 4 ? "…" : "") + `, ${UI.numAuto(s.kcal, 0)} kcal`,
+      acoes: `<button class="btn pequeno primario" data-acao="sempre-registrar" data-tipo="${esc(tipo)}" data-data="${hj}">Comi</button><button class="btn-ic" data-acao="nova-refeicao" data-data="${hj}" data-tipo="${esc(tipo)}" data-status="Realizada" aria-label="Registrar outra coisa">${UI.svg("editar")}</button>` });
   }
   // botão pequeno no Diário, ao lado de uma refeição vazia
   function chipDiario(d, data, tipo) {
     if (temNoDia(d, data, tipo)) return "";
     const s = deSempre(d, tipo);
     if (!s) return "";
-    return `<button class="chip-sempre" data-acao="sempre-registrar" data-tipo="${esc(tipo)}" data-data="${data}" title="${esc(s.nomes.join(", "))} · ${UI.numAuto(s.kcal, 0)} kcal">↺ o de sempre</button>`;
+    return `<button class="chip-sempre" data-acao="sempre-registrar" data-tipo="${esc(tipo)}" data-data="${data}" title="${esc(s.nomes.join(", "))}, ${UI.numAuto(s.kcal, 0)} kcal">${UI.svg("sync")}o de sempre</button>`;
   }
 
   App().registrarAcoes({ "sempre-registrar": (el) => registrar(el.dataset.data || N.hoje(0), el.dataset.tipo) });

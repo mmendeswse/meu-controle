@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="escuro">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#120a0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Meu Controle">
-<link rel="manifest" href="manifest.json?v=2">
+<meta name="description" content="Alimentação, treino, corpo, remédios, pressão, consultas e compras num app só, com os dados guardados no seu aparelho.">
+<link rel="manifest" href="manifest.json?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png?v=2">
 <link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167.png?v=2">
@@ -18,176 +19,150 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=2">
 <meta name="color-scheme" content="dark">
-<title>Meu Controle — Vida & Fitness</title>
+<title>Meu Controle</title>
 <script>
-  // aplica tema, cor e tamanho da letra antes do primeiro desenho (evita "piscar")
+  // aplica o visual da pessoa antes do primeiro desenho (a tela não pisca na cor errada).
+  // personalizar.js deixa tudo pronto em "meuControle:tema"; aqui é só copiar.
   (function () {
+    var h = document.documentElement;
     // com bloqueio por PIN, nada aparece antes de digitar o PIN (ver trava.js)
-    try { var sg = JSON.parse(localStorage.getItem("meuControle:seguranca") || "null"); if (sg && sg.hash) document.documentElement.classList.add("travado"); } catch (e) { /* sem bloqueio */ }
+    try { var sg = JSON.parse(localStorage.getItem("meuControle:seguranca") || "null"); if (sg && sg.hash) h.classList.add("travado"); } catch (e) { /* sem bloqueio */ }
     try {
-      var d = JSON.parse(localStorage.getItem("meuControle:v1") || "null"), ap = d && d.config && d.config.aparencia;
-      if (!ap) return;
-      var claro = ap.tema === "claro" || (ap.tema === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
-      document.documentElement.setAttribute("data-tema", claro ? "claro" : "escuro");
-      if (ap.tema === "suave") document.documentElement.classList.add("tema-suave");
-      if (ap.fundo) document.documentElement.setAttribute("data-fundo", ap.fundo);
-      if (ap.letra) document.documentElement.setAttribute("data-letra", ap.letra);
-      if (ap.contraste) document.documentElement.classList.add("contraste");
-      var z = { pequena: 0.92, grande: 1.1, extra: 1.22 }[ap.fonte];
-      if (z) { document.documentElement.style.setProperty("--zoom", z); document.documentElement.classList.add("zoom-ativo"); }
+      var t = JSON.parse(localStorage.getItem("meuControle:tema") || "null");
+      if (!t || t.v !== 5) return;
+      var claro = t.auto ? !!(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) : !!t.claro;
+      h.style.cssText = (claro ? t.cssClaro : t.cssEscuro) || t.css || "";
+      h.setAttribute("data-tema", claro ? "claro" : "escuro");
+      for (var k in t.attrs) h.setAttribute(k, t.attrs[k]);
+      (t.classes || []).forEach(function (c) { h.classList.add(c); });
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = (claro ? t.corClaro : t.corEscuro) || m.content;
+      var cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.content = claro ? "light" : "dark";
     } catch (e) { /* segue com o padrão */ }
   })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=4.3.0">
-<link rel="stylesheet" href="css/saude.css?v=4.3.0">
-<link rel="stylesheet" href="css/extras.css?v=4.3.0">
-<link rel="stylesheet" href="css/v4.css?v=4.3.0">
-<link rel="stylesheet" href="css/v42.css?v=4.3.0">
-<link rel="stylesheet" href="css/movel.css?v=4.3.0">
-<link rel="preconnect" href="https://s4.anilist.co">
+<link rel="preload" href="assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css?v=5.0.0">
+<link rel="stylesheet" href="css/componentes.css?v=5.0.0">
+<link rel="stylesheet" href="css/telas.css?v=5.0.0">
+<link rel="stylesheet" href="css/modulos.css?v=5.0.0">
 </head>
 <body>
 
+<a class="pular-conteudo" href="#conteudo">Ir para o conteúdo</a>
+
 <div class="shell">
 
-  <div class="scrim-menu" id="scrimMenu"></div>
-
-  <aside class="sidebar" id="sidebar">
-    <button class="logo" id="btnLogo" title="Ir para Hoje" data-secao="dashboard" aria-haspopup="true">
-      <div class="logo-mark"><img src="favicon.svg?v=2" alt="" width="38" height="38"></div>
-      <div class="logo-txt"><b>Meu Controle</b><span>Vida & Fitness</span></div>
+  <!-- menu lateral (computador e tablet deitado) -->
+  <aside class="lateral" id="sidebar">
+    <button class="marca" id="btnLogo" title="Ir para Hoje" data-secao="dashboard">
+      <img src="favicon.svg?v=2" alt="" width="34" height="34"><b id="nomeApp">Meu Controle</b>
     </button>
-
-    <button class="busca-lateral" id="btnBuscaLateral" data-acao="busca-abrir" title="Buscar em tudo ( / )"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg><span>Buscar</span><kbd>/</kbd></button>
-
-    <nav class="nav" id="navPrincipal" aria-label="Menu principal">
-      <button data-secao="dashboard"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="6" height="6" rx="1.2"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.2"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.2"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.2"/></svg><span>Hoje</span></button>
-      <button data-secao="evolucao"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4.5-4.5L11 12l6-6"/><path d="M13 6h4v4"/></svg><span>Corpo</span></button>
-      <button data-secao="alimentacao"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a2 2 0 0 0 4 0V3"/><path d="M8 9v8"/><path d="M14 3c-1.5 1.5-2 4-2 6h2v8"/></svg><span>Alimentação</span></button>
-      <button data-secao="academia"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="3" height="6" rx="1"/><rect x="15" y="7" width="3" height="6" rx="1"/><rect x="5" y="8.5" width="2" height="3" rx=".6"/><rect x="13" y="8.5" width="2" height="3" rx=".6"/><path d="M7 10h6"/></svg><span>Treino</span></button>
-      <button data-secao="bemestar"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16.5s-6-3.6-6-8.1A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6 2.1c0 4.5-6 8.1-6 8.1z"/><path d="M3.5 10h3l1.2-2 2 4 1.3-2h5.5"/></svg><span>Bem-estar</span></button>
-      <button data-secao="compras"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2 9h8l2-6H6"/><circle cx="8" cy="16" r="1.2"/><circle cx="14" cy="16" r="1.2"/></svg><span>Compras</span></button>
-      <button data-secao="metas"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".6" fill="currentColor"/></svg><span>Metas</span></button>
-      <button data-secao="relatorios"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/><path d="M7.5 10h5M7.5 13h5"/></svg><span>Relatórios</span></button>
-      <button data-secao="configuracoes"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6L15 15M15 5l-1.4 1.4M6.4 13.6L5 15"/></svg><span>Ajustes</span></button>
-    </nav>
-    <div class="nav-ferramentas">
-        <div class="status-vivo" id="statusVivo" title="Data e hora locais"><span class="dot-vivo"></span><span id="dataTopbar" class="data-topbar"></span><span id="relogioTopbar">--:--</span></div>
-        <button class="icon-btn" id="btnBuscaTopo" data-acao="busca-abrir" aria-label="Buscar" title="Buscar"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg></button>
-        <button class="icon-btn" id="btnNotificacoes" aria-label="Notificações" title="Notificações" aria-haspopup="true" aria-expanded="false">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a4 4 0 0 1 8 0c0 3.5 1.2 4.5 1.2 4.5H4.8S6 11.5 6 8z"/><path d="M8.3 15a1.8 1.8 0 0 0 3.4 0"/></svg>
-          <span class="bolinha" id="badgeNotificacoes" style="display:none">0</span>
-        </button>
-        <button class="avatar avatar-barra" id="avatarBarra" data-acao="av-abrir" aria-label="Seu perfil e avatar" title="Seu perfil e avatar"></button>
-        <div class="dropdown" id="dropdownNotificacoes"></div>
+    <button class="btn primario btn-registrar" id="btnRegistrarLateral" data-acao="registrar-abrir"></button>
+    <nav class="nav" id="navPrincipal" aria-label="Menu principal"></nav>
+    <div class="lateral-pe">
+      <button class="btn-instalar" data-instalar data-acao="instalar-app" hidden></button>
+      <button class="nav-item" data-acao="ir" data-secao="ajuda" id="btnAjudaLateral"></button>
+      <button class="perfil-lateral" id="perfilLateral" data-acao="av-abrir" title="Editar avatar"></button>
     </div>
-
-    <button class="btn-instalar" data-instalar data-acao="instalar-app" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="10" height="15" rx="2.2"/><path d="M10 6v6M7.5 9.5L10 12l2.5-2.5"/><path d="M8.5 15h3"/></svg><span><b>Instalar app</b><small>ícone, tela cheia e offline</small></span></button>
-
-    <button class="ajuda-lateral" data-acao="ir" data-secao="ajuda" title="Central de ajuda"><i>?</i><span>Ajuda</span></button>
-
-    <button class="perfil-lateral" id="perfilLateral" data-acao="av-abrir" title="Editar avatar"></button>
-
-    <div class="sidebar-rodape">100% local · seus dados não saem do navegador</div>
   </aside>
 
-  <div class="main">
-    <div class="scroll">
-      <div id="conteudo"></div>
-      <div class="rodape-app"><span id="rodapeAtualizado"></span><span>Armazenamento local · nenhum dado sai do navegador</span><span id="rodapeVersao">Meu Controle</span></div>
-    </div>
+  <div class="principal">
+    <!-- topo: título da tela à esquerda, ferramentas à direita (igual no celular e no computador) -->
+    <header class="topo" id="topo">
+      <button class="icone topo-voltar" id="btnVoltar" aria-label="Voltar" hidden></button>
+      <div class="topo-titulo"><small id="topoSub"></small><h1 id="topoTitulo"></h1></div>
+      <div class="topo-acoes">
+        <button class="icone" id="btnAjudaTela" data-acao="tour" aria-label="Como funciona esta tela" title="Como funciona esta tela" hidden></button>
+        <button class="icone" id="btnBuscaTopo" data-acao="busca-abrir" aria-label="Buscar em tudo" title="Buscar em tudo ( / )"></button>
+        <button class="icone" id="btnNotificacoes" aria-label="Avisos" title="Avisos" aria-haspopup="true" aria-expanded="false"><span class="bolinha" id="badgeNotificacoes" hidden>0</span></button>
+        <button class="avatar avatar-barra" id="avatarBarra" data-acao="av-abrir" aria-label="Seu perfil e avatar" title="Seu perfil e avatar"></button>
+        <div class="dropdown" id="dropdownNotificacoes"></div>
+      </div>
+    </header>
+    <main id="conteudo" tabindex="-1"></main>
+    <footer class="rodape-app"><span id="rodapeAtualizado"></span><span id="rodapeVersao"></span></footer>
   </div>
 </div>
 
-<!-- barra de abas (celular) -->
-<nav class="tabbar" id="tabBar" aria-label="Navegação">
-  <button data-secao="dashboard" class="tab-hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Hoje</span></button>
-  <button data-secao="alimentacao" class="tab-alimentacao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3"/><path d="M9.5 10v11"/><path d="M17 3c-1.8 1.8-2.5 4.8-2.5 7.2H17V21"/></svg><span>Comer</span></button>
-  <button data-secao="academia" class="tab-academia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="3.5" height="6" rx="1"/><rect x="18.5" y="9" width="3.5" height="6" rx="1"/><rect x="5.5" y="7" width="3" height="10" rx="1"/><rect x="15.5" y="7" width="3" height="10" rx="1"/><path d="M8.5 12h7"/></svg><span>Treino</span></button>
-  <button data-secao="evolucao" class="tab-evolucao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l5.5-5.5L13 15l8-8"/><path d="M15 7h6v6"/></svg><span>Corpo</span></button>
-  <button data-mais class="tab-mais" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span>Mais</span></button>
-</nav>
-<div class="mais-scrim" id="maisScrim"></div>
-<div class="mais-sheet" id="maisSheet" role="menu" aria-label="Mais seções">
-  <div class="mais-alca"></div>
-  <button data-secao="bemestar" class="mais-item it-bemestar"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16.5s-6-3.6-6-8.1A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6 2.1c0 4.5-6 8.1-6 8.1z"/><path d="M3.5 10h3l1.2-2 2 4 1.3-2h5.5"/></svg></i><span><b>Bem-estar</b><small>Sono, humor, hábitos, remédios e jejum</small></span></button>
-  <button data-secao="compras" class="mais-item it-compras"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2 9h8l2-6H6"/><circle cx="8" cy="16" r="1.2"/><circle cx="14" cy="16" r="1.2"/></svg></i><span><b>Compras</b><small>Lista, estoque e gastos com comida</small></span></button>
-  <button data-secao="metas" class="mais-item it-metas"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".6" fill="currentColor"/></svg></i><span><b>Metas</b><small>Peso, calorias, treinos e mais</small></span></button>
-  <button data-secao="relatorios" class="mais-item it-relatorios"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/><path d="M7.5 10h5M7.5 13h5"/></svg></i><span><b>Relatórios</b><small>Insights e resumos do período</small></span></button>
-  <button data-instalar data-acao="instalar-app" class="mais-item it-instalar" hidden><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="10" height="15" rx="2.2"/><path d="M10 6v6M7.5 9.5L10 12l2.5-2.5"/><path d="M8.5 15h3"/></svg></i><span><b>Instalar app</b><small>Ícone na tela de início e abre sem internet</small></span></button>
-  <button data-secao="configuracoes" class="mais-item it-configuracoes"><i><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6L15 15M15 5l-1.4 1.4M6.4 13.6L5 15"/></svg></i><span><b>Ajustes</b><small>Perfil, backup e preferências</small></span></button>
+<!-- celular: abas numa pílula e, ao lado, o botão de registrar -->
+<div class="base-movel" id="baseMovel">
+  <nav class="tabbar" id="tabBar" aria-label="Navegação"></nav>
+  <button class="fab" id="fab" data-acao="registrar-abrir" aria-label="Registrar" title="Registrar"></button>
 </div>
 
-<!-- registro rápido -->
-<div class="fab-menu" id="fabMenu" role="menu" aria-label="Registro rápido"></div>
-<button class="fab" id="fab" aria-label="Registro rápido" aria-haspopup="true" aria-expanded="false" title="Registro rápido"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg></button>
+<div class="mais-scrim" id="maisScrim"></div>
+<div class="mais-sheet" id="maisSheet" role="dialog" aria-label="Todas as telas"></div>
 
 <div class="scrim" id="scrim"></div>
-<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" tabindex="-1"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<input type="file" id="inputImportarBackup" accept="application/json" style="display:none">
-
-<!-- bibliotecas de terceiros (offline, incluídas no projeto) -->
-<script src="js/vendor/chart.umd.min.js"></script>
+<input type="file" id="inputImportarBackup" accept="application/json" hidden>
 
 <!-- módulos do sistema — a ordem importa: regras → interface → páginas -->
-<script src="js/nucleo.js?v=4.3.0"></script>
-<script src="js/armazenamento.js?v=4.3.0"></script>
-<script src="js/demo.js?v=4.3.0"></script>
-<script src="js/alimentacao.js?v=4.3.0"></script>
-<script src="js/compras.js?v=4.3.0"></script>
-<script src="js/fitness.js?v=4.3.0"></script>
-<script src="js/bemestar.js?v=4.3.0"></script>
-<script src="js/metas.js?v=4.3.0"></script>
-<script src="js/insights.js?v=4.3.0"></script>
-<script src="js/conquistas.js?v=4.3.0"></script>
-<script src="js/relatorios.js?v=4.3.0"></script>
-<script src="js/graficos.js?v=4.3.0"></script>
-<script src="js/ui.js?v=4.3.0"></script>
-<script src="js/app.js?v=4.3.0"></script>
-<script src="js/imagens.js?v=4.3.0"></script>
-<script src="js/personalizar.js?v=4.3.0"></script>
-<script src="js/areas.js?v=4.3.0"></script>
-<script src="js/instalar.js?v=4.3.0"></script>
-<script src="js/backup.js?v=4.3.0"></script>
-<script src="js/lembretes.js?v=4.3.0"></script>
-<script src="js/avatar.js?v=4.3.0"></script>
-<script src="js/primeiro-uso.js?v=4.3.0"></script>
-<script src="js/tutorial.js?v=4.3.0"></script>
-<script src="js/trava.js?v=4.3.0"></script>
-<script src="js/sync.js?v=4.3.0"></script>
-<script src="js/agenda.js?v=4.3.0"></script>
-<script src="js/ux.js?v=4.3.0"></script>
-<script src="js/navegacao.js?v=4.3.0"></script>
-<script src="js/busca.js?v=4.3.0"></script>
-<script src="js/ajuda.js?v=4.3.0"></script>
-<script src="js/calculadora.js?v=4.3.0"></script>
-<script src="js/descanso.js?v=4.3.0"></script>
-<script src="js/fotos.js?v=4.3.0"></script>
-<script src="js/produtos.js?v=4.3.0"></script>
-<script src="js/camera.js?v=4.3.0"></script>
-<script src="js/escanear.js?v=4.3.0"></script>
-<script src="js/deslizar.js?v=4.3.0"></script>
-<script src="js/mercado.js?v=4.3.0"></script>
-<script src="js/sugestoes.js?v=4.3.0"></script>
-<script src="js/toque.js?v=4.3.0"></script>
-<script src="js/movel.js?v=4.3.0"></script>
-<script src="js/formularios.js?v=4.3.0"></script>
-<script src="js/formularios-saude.js?v=4.3.0"></script>
-<script src="js/paginas/dashboard.js?v=4.3.0"></script>
-<script src="js/paginas/alimentacao.js?v=4.3.0"></script>
-<script src="js/paginas/compras.js?v=4.3.0"></script>
-<script src="js/paginas/academia.js?v=4.3.0"></script>
-<script src="js/paginas/bemestar.js?v=4.3.0"></script>
-<script src="js/paginas/evolucao.js?v=4.3.0"></script>
-<script src="js/paginas/metas.js?v=4.3.0"></script>
-<script src="js/paginas/relatorios.js?v=4.3.0"></script>
-<script src="js/paginas/configuracoes.js?v=4.3.0"></script>
-<script>
-  // registra o service worker (só funciona via http/https — no celular, depois de publicado)
-  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
-  }
-</script>
+<script src="js/nucleo.js?v=5.0.0"></script>
+<script src="js/armazenamento.js?v=5.0.0"></script>
+<script src="js/demo.js?v=5.0.0"></script>
+<script src="js/alimentacao.js?v=5.0.0"></script>
+<script src="js/taco.js?v=5.0.0"></script>
+<script src="js/compras.js?v=5.0.0"></script>
+<script src="js/fitness.js?v=5.0.0"></script>
+<script src="js/bemestar.js?v=5.0.0"></script>
+<script src="js/saude.js?v=5.0.0"></script>
+<script src="js/metas.js?v=5.0.0"></script>
+<script src="js/insights.js?v=5.0.0"></script>
+<script src="js/conquistas.js?v=5.0.0"></script>
+<script src="js/relatorios.js?v=5.0.0"></script>
+<script src="js/cores.js?v=5.0.0"></script>
+<script src="js/graficos.js?v=5.0.0"></script>
+<script src="js/ui.js?v=5.0.0"></script>
+<script src="js/morfar.js?v=5.0.0"></script>
+<script src="js/app.js?v=5.0.0"></script>
+<script src="js/imagens.js?v=5.0.0"></script>
+<script src="js/personalizar.js?v=5.0.0"></script>
+<script src="js/areas.js?v=5.0.0"></script>
+<script src="js/instalar.js?v=5.0.0"></script>
+<script src="js/backup.js?v=5.0.0"></script>
+<script src="js/lembretes.js?v=5.0.0"></script>
+<script src="js/avatar.js?v=5.0.0"></script>
+<script src="js/primeiro-uso.js?v=5.0.0"></script>
+<script src="js/tutorial.js?v=5.0.0"></script>
+<script src="js/trava.js?v=5.0.0"></script>
+<script src="js/sync.js?v=5.0.0"></script>
+<script src="js/agenda.js?v=5.0.0"></script>
+<script src="js/ux.js?v=5.0.0"></script>
+<script src="js/navegacao.js?v=5.0.0"></script>
+<script src="js/busca.js?v=5.0.0"></script>
+<script src="js/ajuda.js?v=5.0.0"></script>
+<script src="js/calculadora.js?v=5.0.0"></script>
+<script src="js/descanso.js?v=5.0.0"></script>
+<script src="js/fotos.js?v=5.0.0"></script>
+<script src="js/produtos.js?v=5.0.0"></script>
+<script src="js/camera.js?v=5.0.0"></script>
+<script src="js/escanear.js?v=5.0.0"></script>
+<script src="js/deslizar.js?v=5.0.0"></script>
+<script src="js/mercado.js?v=5.0.0"></script>
+<script src="js/sugestoes.js?v=5.0.0"></script>
+<script src="js/toque.js?v=5.0.0"></script>
+<script src="js/completar.js?v=5.0.0"></script>
+<script src="js/formularios.js?v=5.0.0"></script>
+<script src="js/formularios-comida.js?v=5.0.0"></script>
+<script src="js/formularios-bem.js?v=5.0.0"></script>
+<script src="js/formularios-saude.js?v=5.0.0"></script>
+<script src="js/entender.js?v=5.0.0"></script>
+<script src="js/registrar.js?v=5.0.0"></script>
+<script src="js/pdf.js?v=5.0.0"></script>
+<script src="js/consulta.js?v=5.0.0"></script>
+<script src="js/retrospectiva.js?v=5.0.0"></script>
+<script src="js/paginas/dashboard.js?v=5.0.0"></script>
+<script src="js/paginas/alimentacao.js?v=5.0.0"></script>
+<script src="js/paginas/compras.js?v=5.0.0"></script>
+<script src="js/paginas/academia.js?v=5.0.0"></script>
+<script src="js/paginas/bemestar.js?v=5.0.0"></script>
+<script src="js/paginas/saude.js?v=5.0.0"></script>
+<script src="js/paginas/evolucao.js?v=5.0.0"></script>
+<script src="js/paginas/metas.js?v=5.0.0"></script>
+<script src="js/paginas/relatorios.js?v=5.0.0"></script>
+<script src="js/paginas/configuracoes.js?v=5.0.0"></script>
+<script src="js/atualizacao.js?v=5.0.0"></script>
 </body>
 </html>

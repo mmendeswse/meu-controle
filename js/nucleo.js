@@ -78,13 +78,20 @@
     return out;
   }
   function entre(iso, ini, fim) { return !!iso && iso >= ini && iso <= fim; }
+  // "Arroz, Banana e Ovo" ou "Arroz, Banana, Ovo e mais 3"
+  function alguns(nomes, max) {
+    const l = nomes.length > max + 1 ? nomes.slice(0, max).concat("mais " + (nomes.length - max)) : nomes.slice();
+    return l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0] || "";
+  }
+  // unidade depois do número: "54,0%" junto, "80,1 kg" com um espaço que não quebra a linha
+  function unid(u) { return !u ? "" : u === "%" ? "%" : "\u00a0" + u; }
   function horaAgora() {
     const d = new Date();
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
   }
 
   const NOMES_DIA = { 1: "Segunda", 2: "Terça", 3: "Quarta", 4: "Quinta", 5: "Sexta", 6: "Sábado", 7: "Domingo" };
-  const DIA_CURTO = { 1: "SEG", 2: "TER", 3: "QUA", 4: "QUI", 5: "SEX", 6: "SÁB", 7: "DOM" };
+  const DIA_CURTO = { 1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 7: "Dom" };
 
   // ---------------------------------------------------------------------
   // unidades de medida — conversão só dentro da mesma família
@@ -104,11 +111,21 @@
     if (!FATOR[de] || !FATOR[para] || FATOR[de].fam !== FATOR[para].fam) return null;
     return Number(qtd) * FATOR[de].f / FATOR[para].f;
   }
+  // medidas de casa: singular e plural do jeito que se lê ("2 colheres", "1 filé").
+  // Quanto cada uma pesa depende do alimento (ver Alimentacao.medidasDe).
+  const MEDIDAS = {
+    fatia: ["fatia", "fatias"], colher: ["colher", "colheres"], colherc: ["colher de chá", "colheres de chá"], "xícara": ["xícara", "xícaras"], "porção": ["porção", "porções"],
+    concha: ["concha", "conchas"], escumadeira: ["escumadeira", "escumadeiras"], copo: ["copo", "copos"], garrafa: ["garrafa", "garrafas"], lata: ["lata", "latas"], pote: ["pote", "potes"], prato: ["prato", "pratos"],
+    "pedaço": ["pedaço", "pedaços"], "filé": ["filé", "filés"], bife: ["bife", "bifes"], polpa: ["polpa", "polpas"], punhado: ["punhado", "punhados"], folha: ["folha", "folhas"], quadradinho: ["quadradinho", "quadradinhos"],
+    gomo: ["gomo", "gomos"], barra: ["barra", "barras"], "sachê": ["sachê", "sachês"], ramo: ["ramo", "ramos"], cacho: ["cacho", "cachos"], metade: ["metade", "metades"], pacote: ["pacote", "pacotes"], caixinha: ["caixinha", "caixinhas"], pegador: ["pegador", "pegadores"], "taça": ["taça", "taças"], dose: ["dose", "doses"], bola: ["bola", "bolas"], fio: ["fio", "fios"]
+  };
+  function nomeUnidade(un, qtd) { const m = MEDIDAS[un]; return m ? m[qtd != null && Math.abs(qtd) >= 2 ? 1 : 0] : un; }
   // unidade "de compra" natural para uma unidade de consumo
   function unidadeCompraPadrao(un) {
     return { g: "kg", ml: "L", un: "un" }[un] || un;
   }
-  // mostra 1500 g como "1,5 kg" e 300 g como "300 g"
+  const FRACOES = { 50: "½", 25: "¼", 75: "¾" };
+  // mostra 1500 g como "1,5 kg", 300 g como "300 g" e 0,5 fatia como "½ fatia"
   function qtdLegivel(qtd, un) {
     if (qtd == null) return "—";
     let q = Number(qtd), u = un;
@@ -117,7 +134,8 @@
     else if (u === "kg" && Math.abs(q) < 1 && q !== 0) { q = q * 1000; u = "g"; }
     else if (u === "L" && Math.abs(q) < 1 && q !== 0) { q = q * 1000; u = "ml"; }
     const casas = Math.abs(q - Math.round(q)) < 0.005 ? 0 : (Math.abs(q * 10 - Math.round(q * 10)) < 0.05 ? 1 : 2);
-    return q.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) + " " + u;
+    const f = (MEDIDAS[u] || u === "un") && FRACOES[Math.round((q % 1) * 100)] && q > 0 ? (q >= 1 ? Math.floor(q) : "") + FRACOES[Math.round((q % 1) * 100)] : null; // "½ fatia", "1½ colher"
+    return (f || q.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })) + " " + nomeUnidade(u, q);
   }
 
   // ---------------------------------------------------------------------
@@ -245,9 +263,9 @@
   global.Nucleo = {
     novaGeracao, grupo, chaveGrupo, ordenada, memo, get geracao() { return geracao; },
     novoId, isoLocal, paraData, hoje, addDias, addMeses, diasEntre, diaSemana, inicioSemana, fimSemana,
-    mesDe, inicioMes, fimMes, inicioTrimestre, fimTrimestre, intervalo, entre, horaAgora,
+    mesDe, inicioMes, fimMes, inicioTrimestre, fimTrimestre, intervalo, entre, horaAgora, alguns, unid,
     NOMES_DIA, DIA_CURTO,
-    familia, compativeis, converter, unidadeCompraPadrao, qtdLegivel,
+    familia, compativeis, converter, unidadeCompraPadrao, qtdLegivel, MEDIDAS, nomeUnidade,
     arred, soma, media, limitar, temValor, numOuNulo, regressao, variacaoPct,
     CATEGORIAS, EMOJI_CATEGORIA, MERCADOS, PRIORIDADES, STATUS_COMPRA, ROTULO_STATUS_COMPRA, UNIDADES_ALIMENTO, UNIDADES_COMPRA,
     TIPOS_REFEICAO, TIPO_CURTO, EMOJI_REFEICAO, HORARIO_SUGERIDO, STATUS_REFEICAO,

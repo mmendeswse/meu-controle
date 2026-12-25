@@ -4,12 +4,13 @@
  * Tutoriais guiados: na primeira visita a cada tela aparece um convite
  * ("Quer ver como funciona?") e, se a pessoa aceitar, um passo a passo que
  * destaca as partes reais da tela, uma de cada vez, com um balão
- * explicando. O botão "?" no título de cada tela mostra de novo, e em
+ * explicando. O botão "?" no topo de cada tela mostra de novo, e em
  * Ajustes → Tutoriais dá para rever qualquer um ou ligar/desligar o convite.
  *
- * Alvos dos passos: seletor CSS, "card:Título" (o cartão com esse título)
- * ou uma lista deles (vale o primeiro visível). Passo sem alvo visível vira
- * um balão no meio da tela — ou é pulado, se for "opcional".
+ * Alvos dos passos: seletor CSS, "card:Título" (o bloco com esse título),
+ * "aj:item" (uma linha de Ajustes) ou uma lista deles (vale o primeiro
+ * visível). Passo sem alvo visível vira um balão no meio da tela, ou é
+ * pulado, se for "opcional".
  * -----------------------------------------------------------------------
  */
 (function (global) {
@@ -20,249 +21,253 @@
   const App = () => global.App;
   const celular = () => global.matchMedia("(max-width: 860px)").matches;
 
-  const ABAS = ".cabecalho-pagina .abas";
+  const ABAS = ".barra-pagina .abas";
   const NAV = ["#tabBar", "#navPrincipal"];
-  const navTexto = () => celular() ? "As abas de baixo levam às outras partes do app. O que não cabe nelas fica em <b>Mais</b>." : "O menu ao lado leva às outras partes do app.";
 
   const TOURS = {
     dashboard: {
-      nome: "Tela Hoje", icone: "🏠",
-      intro: "Tudo do seu dia num lugar só: comida, água, treino, remédios e hábitos.",
+      nome: "Tela Hoje", ic: "dashboard",
+      intro: "O seu dia num lugar só: comida, água, treino, remédios e hábitos.",
       passos: [
-        { alvo: ".boas-vindas", titulo: "Primeiros passos", texto: "Enquanto o app está vazio, este cartão sugere por onde começar. Ele some sozinho quando você tiver registros.", opcional: true },
-        { alvo: "card:Sua semana", titulo: "Sua semana", texto: "Cada anel é um dia: quanto mais cheio, mais perto das suas metas você ficou. <b>Toque num dia</b> para ver tudo o que foi registrado nele.", opcional: true },
-        { alvo: ".dica-dia", titulo: "Dica do dia", texto: "Uma dica curta por dia para descobrir o app aos poucos. Dá para trocar, fechar ou desligar.", opcional: true },
-        { alvo: "card:Resumo do dia", titulo: "Resumo do dia", texto: "Calorias, proteína e água de hoje comparadas com as suas metas. O botão de água soma um copo com um toque.", opcional: true },
-        { alvo: "card:Seu dia", titulo: "Seu dia", texto: "Refeições, remédios e hábitos na ordem da sua rotina. Toque num item para marcar como feito.", opcional: true },
-        { alvo: ".tiles-saude", titulo: "Seus números", texto: "Treinos, peso, sono e outros. Toque num cartão para abrir a tela dele.", opcional: true },
-        { alvo: "#fab", titulo: "Registro rápido", texto: "O botão <b>+</b> aparece em todas as telas: registre refeição, água, peso, treino ou humor sem procurar o lugar certo." },
-        { alvo: NAV, titulo: "Navegação", texto: navTexto },
-        { alvo: "#btnLogo", titulo: "Menu e gestos", texto: () => celular() ? "Toque na <b>logo</b> para abrir o menu com todas as telas. E <b>deslize para os lados</b> para passar para a próxima aba ou tela." : "A logo leva de volta à tela Hoje.", opcional: true },
-        { alvo: ["#btnBuscaTopo", "#btnBuscaLateral"], titulo: "Busca", texto: "A lupa encontra qualquer coisa: uma tela, um ajuste, um alimento, uma ação.", opcional: true },
-        { alvo: [".cab-hoje .avatar", "#avatarBarra", "#perfilLateral"], titulo: "Seu avatar", texto: "Toque na sua foto para trocar: personagens de anime, emojis ou uma foto sua.", opcional: true },
-        { alvo: "#btnNotificacoes", titulo: "Alertas", texto: "O sino avisa quando algo precisa de atenção: remédio acabando, meta fora do caminho, backup atrasado.", opcional: true },
-        { titulo: "Pronto!", texto: "Em cada tela, o botão <b class=\"tour-q\">?</b> ao lado do título explica a aba em que você está. E a <b>Central de ajuda</b> (em Mais → Ajuda) tem o passo a passo de tudo." }
+        { alvo: ".arco-dia", titulo: "O arco do dia", texto: "Vai da hora em que você acorda até a hora de dormir. Cada marca é uma coisa do dia; no meio aparece a próxima, com o botão que resolve.", opcional: true },
+        { alvo: ".boas-vindas", titulo: "Primeiros passos", texto: "Enquanto o app está vazio, este bloco sugere por onde começar. Ele some quando você tiver registros.", opcional: true },
+        { alvo: ".medidores", titulo: "Comida e água", texto: "Calorias, proteína e água de hoje, perto das suas metas. O <b>+</b> da água soma um copo.", opcional: true },
+        { alvo: "card:Seu dia", titulo: "Seu dia", texto: "A lista completa, na ordem dos horários. <b>Toque no círculo</b> para marcar como feito e no nome para ver ou corrigir.", opcional: true },
+        { alvo: ".semana", titulo: "Sua semana", texto: "Cada anel é um dia: quanto mais cheio, mais do previsto você fez. <b>Toque num dia</b> para ver e lançar o que faltou.", opcional: true },
+        { alvo: ["#fab", "#btnRegistrarLateral"], titulo: "Registrar", texto: "Escreva ou fale do seu jeito, como “almocei arroz, feijão e frango”. O app mostra o que entendeu antes de gravar. Se preferir, use os botões." },
+        { alvo: NAV, titulo: "As outras telas", texto: () => celular() ? "As abas levam às partes que você mais usa. O resto fica em <b>Mais</b>." : "O menu ao lado leva às outras partes do app." },
+        { alvo: "#btnBuscaTopo", titulo: "Buscar", texto: "Acha qualquer coisa: uma tela, um remédio, um alimento, um ajuste.", opcional: true },
+        { alvo: "#btnNotificacoes", titulo: "Avisos", texto: "O número só aparece quando algo pede atenção de verdade, como uma dose atrasada ou uma consulta amanhã.", opcional: true },
+        { titulo: "É isso", texto: () => (celular() ? "Em qualquer tela, abra <b>Mais</b> e toque em <b>Como funciona esta tela</b>. Em <b>Ajuda</b> há o passo a passo de tudo." : "Em cada tela, o botão <b class=\"tour-q\">?</b> no alto explica o que há nela. A <b>Ajuda</b> tem o passo a passo de tudo.") }
       ]
     },
     alimentacao: {
-      area: "alimentacao", nome: "Alimentação", icone: "🍽️",
-      intro: "Aqui você registra o que come e acompanha calorias e proteína.",
+      area: "alimentacao", nome: "Alimentação", ic: "alimentacao",
+      intro: "Registre o que come e acompanhe calorias, proteína e água.",
       passos: [
-        { alvo: ABAS, titulo: "Quatro abas", texto: "<b>Diário</b>: o que você comeu no dia. <b>Semana</b>: cardápio planejado e as compras dele. <b>Alimentos</b>: sua tabela com as calorias de cada alimento. <b>Produtos</b>: as marcas e os rótulos do que você compra." },
-        { alvo: ".barra-ferramentas", titulo: "Escolher o dia", texto: "Use as setas para ver ou registrar outros dias.", opcional: true },
-        { alvo: "card:Resumo do dia", titulo: "Resumo do dia", texto: "Quanto você já comeu de calorias, proteína, carboidratos e gorduras.", opcional: true },
-        { alvo: '[data-acao="nova-refeicao"]', titulo: "Nova refeição", texto: "Adicione café, almoço, jantar… e escolha os alimentos. A refeição que se repete pode virar favorita e entra depois com um toque." },
-        { alvo: '[data-acao="agua-rapida"]', titulo: "Água", texto: "Cada toque soma um copo.", opcional: true }
+        { alvo: ABAS, titulo: "Quatro abas", texto: "<b>Diário</b>: o que você comeu. <b>Semana</b>: o cardápio e o que falta comprar. <b>Alimentos</b>: a sua tabela. <b>Produtos</b>: marcas e rótulos." },
+        { alvo: ".linha-dia", titulo: "Escolher o dia", texto: "As setas levam a outros dias, para ver ou lançar o que ficou para trás.", opcional: true },
+        { alvo: "card:Refeições", titulo: "Refeições", texto: "Toque no nome de uma refeição vazia e escreva o que comeu. O app conhece mais de 700 alimentos e aceita medidas de casa: 2 colheres, 1 concha, 1 bife.", opcional: true },
+        { alvo: ".sempre-btn, [data-acao='sempre-registrar']", titulo: "O de sempre", texto: "Quando você repete uma refeição, ela volta com um toque.", opcional: true },
+        { alvo: "card:Água", titulo: "Água", texto: "Cada copo é um toque. Toque no total para corrigir.", opcional: true }
       ]
     },
     academia: {
-      area: "academia", nome: "Treino", icone: "🏋️",
-      intro: "Planeje e registre seus treinos, série por série.",
+      area: "academia", nome: "Treino", ic: "academia",
+      intro: "Planeje e registre os treinos, série por série.",
       passos: [
-        { alvo: ABAS, titulo: "Quatro abas", texto: "<b>Treinos</b>: o de hoje e o histórico. <b>Fichas</b>: seus treinos A, B, C e o plano da semana. <b>Calendário</b> e <b>Carga</b>: como os pesos evoluem." },
-        { alvo: ".kpi-row", titulo: "Sua semana de treino", texto: "Treinos feitos, dias seguidos e volume levantado.", opcional: true },
-        { alvo: ['[data-acao="novo-treino"]', '[data-acao="rapido-treino"]'], titulo: "Começar um treino", texto: "Escolha uma ficha ou faça um treino livre. Durante o treino, marque cada série — o app mostra a carga que você usou da última vez." },
-        { titulo: "Dica", texto: "Monte suas fichas primeiro na aba <b>Fichas</b>. Depois é só tocar em <b>Iniciar</b> e seguir." }
+        { alvo: ABAS, titulo: "Quatro abas", texto: "<b>Treinos</b>: o de hoje, os próximos e o histórico. <b>Fichas e plano</b>: seus treinos A, B, C e o dia de cada um. <b>Calendário</b> e <b>Carga</b>: como você vem indo." },
+        { alvo: ['[data-acao="rapido-treino"]', '[data-acao="novo-treino"]'], titulo: "Começar", texto: "Abre o treino do dia. Em cada exercício você ajusta carga e repetições e marca o que fez; a carga da última vez aparece ao lado." },
+        { titulo: "Primeira vez?", texto: "Monte uma ficha na aba <b>Fichas e plano</b>. Ao digitar, o app sugere os exercícios por grupo muscular." }
+      ]
+    },
+    saude: {
+      area: "saude", nome: "Saúde", ic: "saude",
+      intro: "Remédios, pressão, consultas, exames, vacinas e a sua ficha médica.",
+      passos: [
+        { alvo: ABAS, titulo: "Tudo da sua saúde", texto: "Deslize as abas para o lado: <b>Remédios</b>, <b>Medidas</b>, <b>Consultas</b>, <b>Exames</b>, <b>Vacinas</b> e <b>Ficha médica</b>." },
+        { alvo: ['[data-acao="novo-remedio"]', ".barra-pagina .acoes"], titulo: "Cadastrar", texto: "Diga o nome, a dose, os horários e quantos tem em casa. Cada dose aparece no seu dia, e o app avisa antes de acabar.", opcional: true },
+        { alvo: "card:Seus remédios", titulo: "Seus remédios", texto: "Os quadradinhos são os últimos 7 dias. Toque no nome para ver o histórico, repor a caixa ou editar.", opcional: true },
+        { titulo: "Na consulta", texto: "Em <b>Consultas</b>, anote antes o que quer perguntar e gere um <b>resumo em PDF</b> com pressão, remédios e exames para mostrar ao médico." }
       ]
     },
     bemestar: {
-      area: "bemestar", nome: "Bem-estar", icone: "💚",
-      intro: "Sono, humor, hábitos, remédios e jejum.",
+      area: "bemestar", nome: "Bem-estar", ic: "bemestar",
+      intro: "Sono, humor, hábitos e jejum.",
       passos: [
-        { alvo: ABAS, titulo: "As partes do Bem-estar", texto: "<b>Resumo</b>: check-in e gráficos. <b>Hábitos</b>: o que você quer fazer todo dia. <b>Remédios</b>: horários, lembretes e estoque. <b>Jejum</b>: cronômetro e histórico.", opcional: true },
-        { alvo: ['[data-acao="checkin"]', "card:Check-in de hoje"], titulo: "Check-in do dia", texto: "Leva 10 segundos: como dormiu, humor, energia e passos. Com o tempo, o app mostra o que mais influencia o seu bem-estar.", opcional: true },
-        { alvo: ".kpi-row", titulo: "Suas médias", texto: "Sono, humor, energia e passos dos últimos 7 dias.", opcional: true },
-        { alvo: "card:Calendário do humor", titulo: "Calendário do humor", texto: "Cada dia ganha a cor do seu humor. Toque num dia para registrar como você estava.", opcional: true },
-        { titulo: "Remédios", texto: "Na aba <b>Remédios</b>, cadastre horários e quantidade em casa: o app lembra a hora de tomar e avisa quando estiver acabando." }
+        { alvo: ABAS, titulo: "As partes", texto: "<b>Resumo</b>: sono, humor e passos. <b>Hábitos</b>: o que você quer fazer todo dia. <b>Jejum</b>: contagem e histórico.", opcional: true },
+        { alvo: "card:Hoje", titulo: "Como você está", texto: "Leva 10 segundos: toque em cada item para responder.", opcional: true },
+        { alvo: "card:Mês do humor", titulo: "Mês do humor", texto: "Cada dia ganha a cor do seu humor. Toque num dia para registrar ou corrigir.", opcional: true },
+        { alvo: "card:O que influencia", titulo: "O que influencia", texto: "Depois de algumas semanas, o app compara sono e energia, treino e humor, água e disposição.", opcional: true }
       ]
     },
     compras: {
-      area: "compras", nome: "Compras", icone: "🛒",
-      intro: "Lista de compras, o que tem em casa e quanto você gasta com comida.",
+      area: "compras", nome: "Compras", ic: "compras",
+      intro: "A lista do mês, o que tem em casa e quanto você gasta com comida.",
       passos: [
-        { alvo: ABAS, titulo: "Três abas", texto: "<b>Lista</b>: o que comprar no mês. <b>Em casa</b>: o estoque, com aviso quando algo está acabando. <b>Gastos</b>: quanto foi por mês, categoria e mercado." },
-        { alvo: ".barra-mes", titulo: "Mês", texto: "Cada mês tem a sua lista. Dá para copiar a lista do mês anterior.", opcional: true },
-        { alvo: '[data-acao="nova-compra"]', titulo: "Adicionar item", texto: "Coloque o nome, a quantidade e o preço. Quando comprar, marque o item: ele entra no estoque e nos gastos." }
+        { alvo: ABAS, titulo: "Três abas", texto: "<b>Lista</b>: o que comprar. <b>Em casa</b>: o que você tem e o que está acabando. <b>Gastos</b>: quanto foi por mês, tipo e lugar." },
+        { alvo: ".add-rapido", titulo: "Pôr na lista", texto: "Escreva como fala: “2 kg de arroz”, “leite e café”.", opcional: true },
+        { alvo: ".compras", titulo: "Marcar", texto: "Toque no círculo quando comprar, ou em <b>Já tenho</b> se achar em casa. Arrastar para os lados faz o mesmo.", opcional: true },
+        { alvo: '[data-acao="modo-mercado"]', titulo: "No mercado", texto: "A lista em tela cheia, separada por seção, com o total somando na hora.", opcional: true }
       ]
     },
     evolucao: {
-      area: "evolucao", nome: "Corpo", icone: "📈",
-      intro: "Peso, gordura, músculo e medidas ao longo do tempo.",
+      area: "evolucao", nome: "Corpo", ic: "evolucao",
+      intro: "Peso, medidas e fotos ao longo do tempo.",
       passos: [
-        { alvo: '[data-acao="rapido-peso"]', titulo: "Só o peso", texto: "Registre o peso em dois toques. Melhor de manhã, sempre no mesmo horário." },
-        { alvo: '[data-acao="rapido-medida"]', titulo: "Medição completa", texto: "Peso, bioimpedância (gordura, músculo, água) e medidas como cintura e braço." },
-        { alvo: ".cabecalho-pagina .abas", titulo: "Medidas e Fotos", texto: "Na aba <b>Fotos</b>, guarde fotos de evolução e compare o antes e o depois.", opcional: true },
-        { alvo: "card:Evolução corporal", titulo: "Comparação", texto: "A primeira medição comparada com a mais recente.", opcional: true },
-        { alvo: "card:Gráficos", titulo: "Gráficos", texto: "Escolha o que ver e o período. A linha da meta aparece quando você cria uma em Metas.", opcional: true }
+        { alvo: '[data-acao="rapido-peso"]', titulo: "Registrar o peso", texto: "Leva dois toques. De manhã, em jejum, o número fica mais confiável." },
+        { alvo: '[data-acao="rapido-medida"]', titulo: "Medidas", texto: "Cintura, braço, coxa e os números da balança de bioimpedância. Preencha só o que quiser." },
+        { alvo: ".chips-filtro", titulo: "Escolher o gráfico", texto: "Toque numa medida para ver a evolução dela, com a linha da meta.", opcional: true },
+        { alvo: "card:Todas as medidas", titulo: "Todas as medidas", texto: "O primeiro registro comparado com o último.", opcional: true }
       ]
     },
     metas: {
-      area: "metas", nome: "Metas", icone: "🎯",
-      intro: "Defina objetivos com prazo e veja se você está no caminho.",
+      area: "metas", nome: "Metas", ic: "metas",
+      intro: "Escolha onde quer chegar e veja se está no caminho.",
       passos: [
-        { alvo: ABAS, titulo: "Metas e Conquistas", texto: "Em <b>Conquistas</b> ficam as medalhas que você ganha registrando com constância." },
-        { alvo: '[data-acao="calc-metas"]', titulo: "Calculadora", texto: "Não sabe que números usar? Ela estima calorias, proteína e água para o seu objetivo e cria as metas.", opcional: true },
-        { alvo: '[data-acao="nova-meta"]', titulo: "Nova meta", texto: "Peso, calorias, proteína, água, treinos por semana, sono… escolha o tipo, o valor e o prazo." },
-        { alvo: ".kpi-row", titulo: "Como estão as metas", texto: "🟢 no caminho, 🟡 atenção, 🔴 fora. A conta usa a tendência dos seus registros, não só o último valor.", opcional: true }
+        { alvo: '[data-acao="nova-meta"]', titulo: "Nova meta", texto: "Peso, calorias, água, treinos por semana, sono… Escolha o tipo, o valor e, se quiser, o prazo." },
+        { alvo: '[data-acao="calc-metas"]', titulo: "Não sabe o número?", texto: "A calculadora estima calorias, proteína e água para o seu objetivo e cria as metas.", opcional: true },
+        { alvo: ".metas-resumo", titulo: "Como estão", texto: "A conta usa a tendência dos registros, não só o último. Um dia fora da curva não muda a avaliação.", opcional: true }
       ]
     },
     relatorios: {
-      area: "relatorios", nome: "Relatórios", icone: "📊",
-      intro: "Resumo da semana, do mês ou do trimestre comparado ao período anterior.",
+      area: "relatorios", nome: "Relatórios", ic: "relatorios",
+      intro: "O resumo do dia, da semana, do mês ou do trimestre, comparado com o anterior.",
       passos: [
-        { alvo: [".barra-ferramentas:has([data-acao='rel-tipo'])", '[data-acao="rel-tipo"]'], titulo: "Período", texto: "Escolha semanal, mensal ou trimestral e navegue com as setas." },
-        { alvo: [".barra-ferramentas:has([data-acao='rel-pdf'])", '[data-acao="rel-pdf"]'], titulo: "Levar para a consulta", texto: "Gere um PDF para imprimir ou mostrar ao nutricionista ou médico, ou uma planilha.", opcional: true },
-        { alvo: "#sec-insights", titulo: "Insights", texto: "Observações automáticas a partir dos seus registros.", opcional: true }
+        { alvo: ".rel-barra", titulo: "Período", texto: "Escolha o tamanho e use as setas para voltar no tempo." },
+        { alvo: '[data-acao="rel-menu"]', titulo: "Exportar", texto: "Gere um <b>resumo para levar à consulta</b>, o relatório em PDF ou uma planilha.", opcional: true }
       ]
     },
     configuracoes: {
-      nome: "Ajustes", icone: "⚙️",
-      intro: "Deixe o app com a sua cara e mantenha seus dados seguros.",
+      nome: "Ajustes", ic: "configuracoes",
+      intro: "Deixe o app com a sua cara e os seus dados seguros.",
       passos: [
-        { alvo: ".aj-lista .aj-busca", titulo: "Buscar nos ajustes", texto: "Não sabe onde fica? Digite o que procura: “tema”, “backup”, “abas”…" },
-        { alvo: ".aj-lista .aj-grupo:nth-of-type(1)", titulo: "Você", texto: "<b>Aparência</b> tem temas prontos, cores, tipo e tamanho da letra e o seu avatar." },
-        { alvo: ".aj-lista .aj-grupo:nth-of-type(2)", titulo: "O app do seu jeito", texto: "Desligue as áreas que não usa, mude a ordem do menu, as abas do celular, o botão <b>+</b> e os cartões da tela Hoje.", opcional: true },
-        { alvo: ".aj-lista .aj-grupo:nth-of-type(4)", titulo: "Seus dados — importante!", texto: "Os dados ficam só neste aparelho. Ative o <b>Backup</b> ou a <b>Sincronização</b> para não perder nada.", opcional: true },
-        { alvo: ".aj-lista .aj-grupo:nth-of-type(5)", titulo: "Ajuda", texto: "A <b>Central de ajuda</b> tem o passo a passo de tudo, e os tutoriais podem ser revistos quando quiser.", opcional: true }
+        { alvo: ".aj-lista .aj-busca", titulo: "Buscar", texto: "Não sabe onde fica? Digite o que procura: “tema”, “backup”, “abas”…", opcional: true },
+        { alvo: "aj:aparencia", titulo: "Aparência", texto: "Tema, cor, letra e avatar. O app inteiro acompanha a cor que você escolher.", opcional: true },
+        { alvo: "aj:areas", titulo: "O que você usa", texto: "Desligue o que não faz sentido para você. O app fica menor e nada é apagado.", opcional: true },
+        { alvo: "aj:backup", titulo: "Seus dados", texto: "Eles ficam só neste aparelho. Ligue o <b>Backup</b> ou a <b>Sincronização</b> para não perder nada.", opcional: true }
       ]
     },
 
     // ---- a tela de um treino aberto ----
     treino: {
-      area: "academia", nome: "Durante o treino", icone: "⏱️",
-      intro: "A tela do treino aberto: marque as séries e descanse no tempo certo.",
+      area: "academia", nome: "Durante o treino", ic: "play",
+      intro: "Marque as séries e descanse no tempo certo.",
       passos: [
-        { alvo: ".tabela-series .rw", titulo: "Cada exercício", texto: "Ajuste séries, repetições e carga direto na linha. Embaixo do nome aparece o que você fez da última vez.", opcional: true },
-        { alvo: ".tabela-series .ex-status", titulo: "Marcar como feito", texto: "Toque no círculo ao terminar o exercício. Outro toque marca como pulado.", opcional: true },
-        { alvo: ".descanso", titulo: "Descanso", texto: "A contagem começa sozinha quando você marca um exercício. Toque nos tempos para trocar; no fim, o celular vibra e apita.", opcional: true },
-        { alvo: ".kpi-row", titulo: "Como está indo", texto: "Exercícios feitos, volume levantado (comparado com o treino anterior) e a duração.", opcional: true },
-        { alvo: '[data-acao="status-treino"][data-status="Realizado"]', titulo: "Concluir", texto: "No fim, toque em <b>Concluir treino</b>: ele conta para a sua semana e para a sequência 🔥.", opcional: true }
+        { alvo: ".series, .serie", titulo: "Cada exercício", texto: "Ajuste séries, repetições e carga na própria linha. A carga da última vez aparece junto do nome.", opcional: true },
+        { alvo: ".serie .check, .serie [data-acao='serie-status']", titulo: "Marcar", texto: "Toque no círculo ao terminar o exercício.", opcional: true },
+        { alvo: ".descanso", titulo: "Descanso", texto: "A contagem começa quando você marca um exercício. No fim, o celular vibra e apita.", opcional: true },
+        { alvo: '[data-acao="status-treino"][data-status="Realizado"]', titulo: "Concluir", texto: "No fim, conclua o treino: ele entra na sua semana e na sequência de dias.", opcional: true }
       ]
     },
 
     // ---- abas (o botão "?" explica a aba aberta) ----
     "alimentacao/semana": {
-      area: "alimentacao", nome: "Alimentação · Semana", icone: "🗓️",
-      intro: "Planeje o cardápio e descubra o que precisa comprar.",
+      area: "alimentacao", nome: "Cardápio da semana", ic: "calendario",
+      intro: "Planeje as refeições e descubra o que precisa comprar.",
       passos: [
-        { alvo: "card:Cardápio da semana", titulo: "Cardápio", texto: "Um quadro com os dias e as refeições. Toque num espaço vazio para planejar; toque numa refeição para editar." },
-        { alvo: "card:Refeições favoritas", titulo: "Favoritas", texto: "Refeições que você salvou com a estrela. Use-as para preencher a semana em poucos toques.", opcional: true },
-        { alvo: "card:Compras para o cardápio", titulo: "O que falta comprar", texto: "O app compara o cardápio com o estoque e lista o que falta. Um toque manda para a lista de compras.", opcional: true }
+        { alvo: ".card-planejador", titulo: "Cardápio", texto: "Escolha o dia e toque numa refeição para montar ou editar. Em <b>⋯</b> dá para copiar o dia inteiro." },
+        { alvo: "card:Compras para o cardápio", titulo: "O que falta comprar", texto: "O app compara o cardápio com o que há em casa e põe o que falta na lista.", opcional: true },
+        { alvo: "card:Favoritas", titulo: "Favoritas", texto: "Refeições prontas para encher a semana em poucos toques.", opcional: true }
       ]
     },
     "alimentacao/alimentos": {
-      area: "alimentacao", nome: "Alimentação · Alimentos", icone: "🥦",
-      intro: "A sua tabela de alimentos: a base das refeições, do estoque e das compras.",
+      area: "alimentacao", nome: "Tabela de alimentos", ic: "alimentacao",
+      intro: "Os seus alimentos, com calorias, medidas de casa e preço.",
       passos: [
-        { alvo: ['[data-acao="novo-alimento"]', '[data-acao="rapido-alimento"]'], titulo: "Novo alimento", texto: "Copie do rótulo a porção, as calorias e os macros. O preço é opcional e serve para estimar custos." },
-        { alvo: ".filtros-linha", titulo: "Buscar e filtrar", texto: "Procure pelo nome ou filtre por categoria.", opcional: true },
-        { titulo: "Dica", texto: "Não precisa cadastrar tudo antes: ao montar uma refeição, digite um nome novo e o app oferece o cadastro na hora." }
-      ]
-    },
-    mercado: {
-      area: "compras", nome: "Modo mercado", icone: "🛒",
-      intro: "A lista de compras para usar dentro do mercado.",
-      passos: [
-        { alvo: ".mc-item", titulo: "Pôr no carrinho", texto: "Toque no círculo — ou arraste o item para a direita. Para a esquerda: “já tenho em casa”.", opcional: true },
-        { alvo: ".mc-txt", titulo: "Quanto pagou", texto: "Toque no nome para dizer o preço pago, mudar a quantidade ou marcar “não achei hoje”.", opcional: true },
-        { alvo: ".mc-esc", titulo: "Escanear", texto: "Leia o código de barras do produto: o item certo da lista vai para o carrinho.", opcional: true },
-        { alvo: ".mc-add", titulo: "Esqueceu algo?", texto: "Escreva o nome e toque em +." },
-        { alvo: ".mc-rodape", titulo: "Terminar", texto: "No fim, tudo o que entrou no carrinho já está nos gastos e no estoque." }
+        { alvo: '[data-acao="novo-alimento"]', titulo: "Novo alimento", texto: "Escolha da tabela pronta ou copie do rótulo. Em <b>Medidas de casa</b>, diga quanto pesa a sua colher ou a sua fatia." },
+        { alvo: '[data-acao="escanear"]', titulo: "Código de barras", texto: "Aponte a câmera para o código e os valores vêm preenchidos.", opcional: true },
+        { titulo: "Não precisa cadastrar tudo", texto: "Ao montar uma refeição, os alimentos da tabela brasileira já aparecem. Os que você usar entram aqui sozinhos." }
       ]
     },
     "alimentacao/produtos": {
-      area: "alimentacao", nome: "Alimentação · Produtos", icone: "🏷️",
-      intro: "O seu caderno de marcas: o que comprar — e o que não comprar de novo.",
+      area: "alimentacao", nome: "Produtos e marcas", ic: "etiqueta",
+      intro: "O seu caderno de marcas: o que comprar de novo e o que não comprar.",
       passos: [
-        { alvo: '[data-acao="escanear"]', titulo: "Escanear", texto: "Leia o código de barras: nome, marca, embalagem e a foto vêm sozinhos da base Open Food Facts.", opcional: true },
-        { alvo: '[data-acao="novo-produto"]', titulo: "Adicionar produto", texto: "Fotografe o rótulo e anote marca, embalagem, preço e onde achou. Avalie: ⭐ preferido, 👍 bom ou 🚫 não comprar." },
-        { alvo: ".pd-card", titulo: "Cada produto", texto: "Toque para ver o rótulo em tamanho grande. <b>Lista</b> põe o produto na lista de compras do mês.", opcional: true },
-        { titulo: "Na hora da compra", texto: "Ligue o produto a um alimento do cadastro: a marca preferida aparece ao lado dele na <b>lista de compras</b>. Toque nela para conferir o rótulo na prateleira." }
+        { alvo: '[data-acao="escanear"]', titulo: "Pelo código", texto: "Nome, marca, embalagem e foto vêm da base Open Food Facts.", opcional: true },
+        { alvo: '[data-acao="novo-produto"]', titulo: "Adicionar", texto: "Fotografe o rótulo e diga se é o preferido, se é bom ou se não compra mais." },
+        { titulo: "Na hora da compra", texto: "Ligue o produto a um alimento: a marca preferida aparece ao lado dele na lista de compras." }
       ]
     },
     "evolucao/fotos": {
-      area: "evolucao", nome: "Corpo · Fotos", icone: "📸",
-      intro: "Fotos de evolução: o que a balança não mostra.",
+      area: "evolucao", nome: "Fotos de evolução", ic: "foto",
+      intro: "O que a balança não mostra.",
       passos: [
-        { alvo: '[data-acao="nova-foto"]', titulo: "Adicionar foto", texto: "Tire na hora ou escolha da galeria. Informe a data e a pose: frente, lado ou costas." },
-        { alvo: ".card-fotos-comp", titulo: "Antes e depois", texto: "Escolha duas fotos e veja lado a lado, com o tempo entre elas e a diferença de peso.", opcional: true },
-        { alvo: ".ft-aviso", titulo: "Privacidade", texto: "As fotos ficam <b>só neste aparelho</b> — não vão para a sincronização nem para o backup. <b>Exportar fotos</b> gera uma cópia para guardar.", opcional: true }
+        { alvo: '[data-acao="nova-foto"]', titulo: "Tirar a foto", texto: "A sua última foto aparece transparente na câmera, para você se alinhar na mesma posição." },
+        { alvo: ".card-fotos-comp", titulo: "Antes e depois", texto: "Escolha duas fotos e veja lado a lado, com o tempo e a diferença de peso.", opcional: true },
+        { alvo: ".ft-aviso", titulo: "Só suas", texto: "As fotos ficam <b>só neste aparelho</b>. Não vão para a sincronização nem para o backup.", opcional: true }
       ]
     },
     "academia/fichas": {
-      area: "academia", nome: "Treino · Fichas e plano", icone: "📋",
+      area: "academia", nome: "Fichas e plano", ic: "ficha",
       intro: "Monte os treinos uma vez e deixe o app dizer qual é o de hoje.",
       passos: [
-        { alvo: ["card:Fichas de treino", ".fichas", ".ficha"], titulo: "Fichas", texto: "Cada ficha é um treino (A, B, C…) com exercícios, séries e repetições. <b>Iniciar</b> começa o treino na hora." },
-        { alvo: "card:Plano semanal", titulo: "Plano da semana", texto: "Diga em que dia cai cada ficha — e os dias de descanso. O treino do dia aparece sozinho na tela Hoje.", opcional: true }
+        { alvo: ['[data-acao="nova-ficha"]', ".ficha"], titulo: "Fichas", texto: "Cada ficha é um treino, com exercícios, séries e repetições." },
+        { alvo: "card:Plano da semana", titulo: "Plano da semana", texto: "Diga em que dia cai cada ficha. O treino do dia aparece sozinho na tela Hoje.", opcional: true }
       ]
     },
     "academia/calendario": {
-      area: "academia", nome: "Treino · Calendário", icone: "📆",
+      area: "academia", nome: "Calendário de treinos", ic: "calendario",
       intro: "O mês inteiro: o que foi feito, o que faltou e o que vem.",
-      passos: [
-        { alvo: "card:Calendário", titulo: "Calendário", texto: "Verde = treino feito. Toque no número de um dia para registrar um treino nele — inclusive em dias passados." }
-      ]
+      passos: [{ alvo: ".cal-mes, .cal", titulo: "O mês", texto: "Toque num dia para ver o treino ou registrar um, inclusive em dias que passaram." }]
     },
     "academia/carga": {
-      area: "academia", nome: "Treino · Carga", icone: "📈",
+      area: "academia", nome: "Evolução de carga", ic: "relatorios",
       intro: "Veja se as cargas estão subindo.",
       passos: [
-        { alvo: '[data-mudar="exercicio-carga"]', titulo: "Escolha o exercício", texto: "O gráfico mostra a carga usada em cada treino.", opcional: true },
-        { titulo: "Como ler", texto: "Linha subindo = você está ficando mais forte. Se ficar reta por semanas, tente aumentar um pouco a carga ou as repetições." }
+        { alvo: ".linha-dia .sel", titulo: "Escolha o exercício", texto: "O gráfico mostra a carga de cada treino.", opcional: true },
+        { titulo: "Como ler", texto: "Linha subindo é ganho de força. Se ficar reta por semanas, tente um pouco mais de carga ou de repetições." }
       ]
+    },
+    "saude/sinais": {
+      area: "sinais", nome: "Medidas", ic: "pressao",
+      intro: "Pressão, glicemia, batimentos, temperatura e oxigênio.",
+      passos: [
+        { alvo: '[data-acao="rapido-sinal"]', titulo: "Registrar", texto: "Pode digitar como se fala: 12 por 8. Se o número pedir atenção, o app diz o que fazer na hora." },
+        { alvo: "#conteudo .card", titulo: "A média conta mais", texto: "Com 4 medidas em 2 dias, aparece a média da semana, que diz mais do que uma medida só.", opcional: true },
+        { titulo: "O app não faz diagnóstico", texto: "As faixas vêm das sociedades brasileiras de cada área e servem para dar contexto. Quem avalia é o profissional de saúde." }
+      ]
+    },
+    "saude/consultas": {
+      area: "prontuario", nome: "Consultas", ic: "consulta",
+      intro: "O que está marcado, o que perguntar e o que foi dito.",
+      passos: [
+        { alvo: '[data-acao="rapido-consulta"], [data-acao="nova-consulta"]', titulo: "Marcar", texto: "Anote dia, local e as perguntas que quer fazer. Um toque põe no calendário do celular." },
+        { alvo: '[data-acao="consulta-relatorio"]', titulo: "Resumo em PDF", texto: "Pressão, peso, remédios e exames num papel só, para mostrar ao médico.", opcional: true }
+      ]
+    },
+    "saude/exames": {
+      area: "prontuario", nome: "Exames", ic: "exame",
+      intro: "Os resultados do laboratório e como eles mudam.",
+      passos: [{ alvo: '[data-acao="novo-exame"]', titulo: "Novo resultado", texto: "Copie do laudo o valor e a referência. Toque num exame para ver a evolução." }]
+    },
+    "saude/ficha": {
+      area: "prontuario", nome: "Ficha médica", ic: "ficha",
+      intro: "O que um socorrista ou um médico novo precisa saber.",
+      passos: [{ titulo: "Para uma emergência", texto: "Tipo sanguíneo, alergias, doenças, remédios em uso e quem avisar. Dá para gerar em PDF e deixar na carteira." }]
     },
     "bemestar/habitos": {
-      area: "habitos", nome: "Bem-estar · Hábitos", icone: "✅",
-      intro: "Pequenas coisas feitas todo dia — e desafios com prazo.",
+      area: "habitos", nome: "Hábitos e desafios", ic: "habito",
+      intro: "Pequenas coisas feitas todo dia, e desafios com prazo.",
       passos: [
-        { alvo: ['[data-acao="habito-modelos"]', '[data-acao="novo-habito"]'], titulo: "Criar", texto: "Comece por um <b>modelo pronto</b> (água, leitura, alongamento…) ou crie o seu, com dias e horário." },
-        { alvo: ".hab-card", titulo: "Cada hábito", texto: "Toque para marcar o dia. O mapa mostra as últimas semanas e a sequência 🔥 de dias seguidos.", opcional: true },
-        { titulo: "Desafios", texto: "Dê uma <b>duração</b> ao hábito (ex.: 21 dias) e ele vira um desafio com contagem regressiva." }
-      ]
-    },
-    "bemestar/remedios": {
-      area: "remedios", nome: "Bem-estar · Remédios", icone: "💊",
-      intro: "Horários, doses e estoque dos remédios e suplementos.",
-      passos: [
-        { alvo: '[data-acao="novo-remedio"]', titulo: "Cadastrar", texto: "Nome, dose, horários, dias da semana e quantos você tem em casa." },
-        { alvo: "card:Hoje", titulo: "Doses de hoje", texto: "Toque para marcar como tomada. Cada dose marcada baixa o estoque.", opcional: true },
-        { alvo: ".rem-card", titulo: "Estoque", texto: "O app calcula para quantos dias ainda dá e avisa antes de acabar. <b>Repor</b> soma uma caixa nova.", opcional: true },
-        { titulo: "Para tocar na hora", texto: "Ligue os avisos em Ajustes → <b>Lembretes</b>. Para tocar com o app fechado, use Ajustes → <b>Google Agenda</b>." }
+        { alvo: ['[data-acao="habito-modelos"]', '[data-acao="novo-habito"]'], titulo: "Criar", texto: "Escolha uma ideia pronta ou crie o seu, com dias e horário. Com uma duração, vira desafio." },
+        { alvo: ".habs", titulo: "Marcar", texto: "Toque no círculo para marcar e no nome para ver o histórico.", opcional: true }
       ]
     },
     "bemestar/jejum": {
-      area: "jejum", nome: "Bem-estar · Jejum", icone: "⏳",
-      intro: "Um cronômetro para o jejum intermitente.",
+      area: "jejum", nome: "Jejum", ic: "jejum",
+      intro: "Uma contagem para quem faz jejum intermitente.",
       passos: [
-        { alvo: ".protocolos", titulo: "Começar", texto: "Escolha um protocolo (14 h, 16 h, 18 h…). O contador passa a aparecer no topo da tela Hoje.", opcional: true },
-        { alvo: '[data-acao="jejum-encerrar"]', titulo: "Encerrar", texto: "Toque ao fazer a próxima refeição. O jejum entra no histórico.", opcional: true },
-        { titulo: "Atenção", texto: "Jejum não é para todo mundo. Se você tem alguma condição de saúde, converse com um profissional antes." }
+        { alvo: ".protocolos", titulo: "Começar", texto: "Escolha a duração. A contagem aparece também na tela Hoje.", opcional: true },
+        { alvo: '[data-acao="jejum-encerrar"]', titulo: "Encerrar", texto: "Toque quando voltar a comer.", opcional: true },
+        { titulo: "Antes de fazer", texto: "Jejum não é para todo mundo. Quem tem diabetes, está grávida ou já teve transtorno alimentar precisa falar com um profissional antes." }
       ]
     },
     "compras/estoque": {
-      area: "compras", nome: "Compras · Em casa", icone: "📦",
-      intro: "O que você tem na despensa e na geladeira.",
+      area: "compras", nome: "O que tem em casa", ic: "caixa",
+      intro: "A despensa e a geladeira.",
       passos: [
-        { alvo: "card:Em casa", titulo: "Estoque", texto: "Quantidade de cada alimento e o <b>mínimo</b> que você quer manter. Abaixo do mínimo, o app avisa e põe na lista." },
-        { titulo: "Ele se atualiza sozinho", texto: "Item marcado como comprado <b>entra</b> no estoque; refeição marcada como feita <b>sai</b>. Dá para desligar isso em Ajustes → Integração." }
+        { alvo: "card:Em casa", titulo: "Quantidades", texto: "Ajuste com − e +. Abaixo do <b>mínimo</b> que você definir, o item vai para a lista de compras." },
+        { titulo: "Quase sozinho", texto: "O que você compra entra; o que você come sai. Dá para desligar em <b>Ajustes, Compras e estoque</b>." }
       ]
     },
     "compras/gastos": {
-      area: "compras", nome: "Compras · Gastos", icone: "💰",
-      intro: "Para onde vai o dinheiro da comida.",
-      passos: [
-        { alvo: "card:Gasto por mês", titulo: "Mês a mês", texto: "Quanto você gastou em cada mês, a partir dos itens marcados como comprados (com o preço pago).", opcional: true },
-        { alvo: "card:Por categoria", titulo: "Por categoria e mercado", texto: "Veja o que pesa mais: carnes, frutas, suplementos… e em qual mercado.", opcional: true },
-        { alvo: "card:Histórico de preços", titulo: "Histórico de preços", texto: "Como o preço de cada item mudou ao longo do tempo.", opcional: true }
-      ]
+      area: "compras", nome: "Gastos com comida", ic: "dinheiro",
+      intro: "Para onde vai o dinheiro do mercado.",
+      passos: [{ alvo: "card:Mês a mês", titulo: "Mês a mês", texto: "Soma o que você marcou como comprado, com o preço pago. Abaixo, o que pesa mais e quanto cada item já custou.", opcional: true }]
     },
     "metas/conquistas": {
-      area: "metas", nome: "Conquistas", icone: "🏆",
+      area: "metas", nome: "Conquistas", ic: "trofeu",
       intro: "Medalhas pela sua constância.",
+      passos: [{ alvo: ".cq-grade", titulo: "Medalhas", texto: "As que estão quase lá aparecem primeiro. Toque numa conquistada para compartilhar.", opcional: true }]
+    },
+    mercado: {
+      area: "compras", nome: "Modo mercado", ic: "carrinho",
+      intro: "A lista para usar com o carrinho na mão.",
       passos: [
-        { alvo: ".cq-topo", titulo: "Seu placar", texto: "Quantas medalhas você já tem.", opcional: true },
-        { alvo: ".cq-grade", titulo: "Medalhas", texto: "As que estão <b>quase lá</b> aparecem primeiro, com a barra do quanto falta. Toque numa conquistada para compartilhar.", opcional: true }
+        { alvo: ".mc-check", titulo: "Pegou?", texto: "Toque no círculo, ou arraste o item para a direita. Para a esquerda: já tenho em casa.", opcional: true },
+        { alvo: ".mc-txt", titulo: "Quanto pagou", texto: "Toque no nome para pôr o preço, mudar a quantidade ou marcar “não achei”.", opcional: true },
+        { alvo: ".mc-esc", titulo: "Pelo código", texto: "Leia o código de barras e o item certo da lista vai para o carrinho.", opcional: true }
       ]
     }
   };
@@ -285,8 +290,9 @@
       try {
         if (s.indexOf("card:") === 0) {
           const t = s.slice(5).toLowerCase();
-          els = Array.from(document.querySelectorAll("#conteudo .card")).filter((c) => { const h = c.querySelector("h2"); return h && h.textContent.trim().toLowerCase().indexOf(t) === 0; });
-        } else els = Array.from(document.querySelectorAll(s));
+          els = Array.from(document.querySelectorAll("#conteudo .card, #conteudo section")).filter((c) => { const h = c.querySelector("h2"); return h && h.textContent.trim().toLowerCase().indexOf(t) === 0; });
+        } else if (s.indexOf("aj:") === 0) els = Array.from(document.querySelectorAll(`#conteudo .aj-lista [data-param="${s.slice(3)}"]`));
+        else els = Array.from(document.querySelectorAll(s));
       } catch (e) { els = []; } // seletor sem suporte neste navegador (ex.: :has)
       const v = els.find(visivel);
       if (v) return v;
@@ -335,7 +341,7 @@
     // vai para a tela (e a aba) que os passos explicam
     const rota = App().rota(), partes = k.split("/"), tela = partes[0], aba = partes[1] || null;
     if (k === "treino") {
-      if (rota.secao !== "treino") { UI.toast("Abra um treino (Treino → Iniciar) e toque no ? para ver este tutorial."); return; }
+      if (rota.secao !== "treino") { UI.toast("Abra um treino primeiro. O tutorial é da tela dele."); return; }
       go();
     } else if (rota.secao !== tela || (rota.param || null) !== aba) { App().ir(tela, aba); setTimeout(go, 400); } else go();
   }
@@ -348,8 +354,8 @@
     const ultimo = st.i === st.passos.length - 1;
     let html;
     if (p.convite || p.intro) {
-      html = `<div class="tour-cab"><span class="tour-ic">${t.icone}</span><div><small>${p.convite ? "Primeira vez aqui?" : "Como funciona"}</small><b>${esc(t.nome)}</b></div></div>
-        <p>${t.intro}${p.convite ? " Quer que eu mostre as partes principais? Leva uns 30 segundos." : ""}</p>
+      html = `<div class="tour-cab"><span class="tour-ic">${UI.svg(t.ic)}</span><div><small>${p.convite ? "Primeira vez aqui?" : "Como funciona"}</small><b>${esc(t.nome)}</b></div></div>
+        <p>${t.intro}${p.convite ? " Quer ver as partes principais? Leva meio minuto." : ""}</p>
         <div class="tour-botoes">${p.convite ? `<button class="btn" data-acao="tour-fechar">Agora não</button><button class="btn primario" data-acao="tour-proximo">Mostrar</button>`
           : `<button class="btn fantasma" data-acao="tour-fechar">Fechar</button><button class="btn primario" data-acao="tour-proximo">Começar</button>`}</div>`;
     } else {
@@ -359,7 +365,7 @@
         <div class="tour-botoes">${ultimo ? "" : `<button class="btn fantasma tour-pular" data-acao="tour-fechar">Pular</button>`}
           ${n > 1 ? `<button class="btn" data-acao="tour-voltar">Voltar</button>` : ""}
           <button class="btn primario" data-acao="tour-proximo">${ultimo ? "Entendi" : "Próximo"}</button></div>
-          ${ultimo ? `<button class="link-acao tour-mais" data-acao="tour-ajuda">Mais ajuda: como fazer cada coisa ›</button>` : ""}`;
+          ${ultimo ? `<button class="link-acao tour-mais" data-acao="tour-ajuda">Mais ajuda</button>` : ""}`;
     }
     st.el.querySelector(".tour-conteudo").innerHTML = html;
     st.alvo = p.convite || p.intro ? null : achar(p.alvo);
@@ -442,6 +448,15 @@
     if (!peloVoltar && history.state && history.state.tour) { st.voltaPropria = true; try { history.back(); } catch (e) { st.voltaPropria = false; } }
   }
   function concluir() { fechar(); }
+  // uma janela abriu com o convite na tela (atalho do ícone, notificação, tecla N): o convite sai
+  // sem contar como visto, e a entrada dele no histórico passa a ser a da janela
+  function ceder() {
+    if (!ativo()) return;
+    st.k = null; st.alvo = null;
+    st.el.classList.remove("on");
+    document.body.classList.remove("tour-on");
+    if (history.state && history.state.tour) { try { history.replaceState({ modal: true }, "", location.href); } catch (e) { /* sem histórico */ } }
+  }
 
   UI.aoVoltar(() => {
     if (st.voltaPropria) { st.voltaPropria = false; return true; }
@@ -473,21 +488,19 @@
     if (!c.onboardingFeito && !d.demo) return false; // as boas-vindas vêm primeiro
     return true;
   }
+  // o tutorial que explica a tela (ou a aba) aberta; no celular ele fica na folha "Mais"
+  function daTela(rota) { const k = rota && rota.secao; return rota && rota.param && TOURS[k + "/" + rota.param] ? k + "/" + rota.param : k; }
   function ocupado() {
-    return document.documentElement.classList.contains("travado") || UI.modalAberto() || document.body.classList.contains("av-aberta") || document.querySelector(".abertura") || document.body.classList.contains("mais-aberto") || document.body.classList.contains("fab-aberto") || document.body.classList.contains("tour-on");
+    const av = document.getElementById("toast"); // não cobre o "Desfazer" que acabou de aparecer
+    return !!(av && av.classList.contains("on") && av.querySelector("button")) || document.documentElement.classList.contains("travado") || UI.modalAberto() || document.body.classList.contains("av-aberta") || document.querySelector(".abertura") || document.body.classList.contains("mais-aberto") || document.body.classList.contains("tour-on");
   }
   App().aoRenderizar((d, rota) => {
     const k = rota && rota.secao;
-    // botão "?" ao lado do título: explica a aba aberta (ou a tela)
-    const kAba = rota && rota.param && TOURS[k + "/" + rota.param] ? k + "/" + rota.param : k;
-    if (TOURS[kAba] && k !== "configuracoes" || (k === "configuracoes" && TOURS[k])) {
-      const lugar = document.querySelector("#conteudo .cabecalho-pagina h1, #conteudo .cab-hoje .cab-direita");
-      if (lugar && !lugar.querySelector(".tour-ajuda")) {
-        const kBotao = k === "configuracoes" ? k : kAba;
-        const novo = kBotao !== k && !(d.config.tutoriais || {})[kBotao] && d.config.dicasAuto !== false;
-        const b = `<button class="tour-ajuda${novo ? " novo" : ""}" data-acao="tour" data-k="${kBotao}" aria-label="Como funciona esta ${kBotao !== k ? "aba" : "tela"}" title="Como funciona esta ${kBotao !== k ? "aba" : "tela"}">?</button>`;
-        if (lugar.tagName === "H1") lugar.insertAdjacentHTML("beforeend", b); else lugar.insertAdjacentHTML("afterbegin", b);
-      }
+    // botão "?" no topo: explica a aba aberta (ou a tela)
+    const kAba = daTela(rota), bt = document.getElementById("btnAjudaTela");
+    if (bt) {
+      bt.hidden = !TOURS[kAba] || k === "ajuda";
+      if (!bt.hidden) { bt.dataset.k = kAba; bt.classList.toggle("novo", !(d.config.tutoriais || {})[kAba] && d.config.dicasAuto !== false && kAba !== k); if (!bt.firstChild) bt.innerHTML = UI.svg("ajuda"); }
     }
     clearTimeout(timerAuto);
     if (!podeConvidar(d, k)) return;
@@ -507,10 +520,10 @@
   function cartaoAjustes(d) {
     const vistos = d.config.tutoriais || {};
     return UI.card({ titulo: "Tutoriais", sub: "o passo a passo de cada tela", id: "sec-tutoriais", corpo: `<div class="pad">
-      <div class="tour-lista">${Object.keys(TOURS).filter((k) => k.indexOf("/") === -1 && k !== "treino" && (!TOURS[k].area || global.Areas.area(d, TOURS[k].area))).map((k) => `<button class="tour-item" data-acao="tour" data-k="${k}"><span class="tour-ic">${TOURS[k].icone}</span><span><b>${esc(TOURS[k].nome)}</b><small>${vistos[k] ? "✓ visto" : "não visto"}</small></span><i>›</i></button>`).join("")}</div>
+      <div class="tour-lista">${Object.keys(TOURS).filter((k) => k.indexOf("/") === -1 && k !== "treino" && (!TOURS[k].area || global.Areas.area(d, TOURS[k].area))).map((k) => `<button class="tour-item" data-acao="tour" data-k="${k}"><span class="tour-ic">${UI.svg(TOURS[k].ic)}</span><span><b>${esc(TOURS[k].nome)}</b><small>${vistos[k] ? "já visto" : "ainda não visto"}</small></span></button>`).join("")}</div>
       ${global.Personalizar.interruptor("tour_auto", "Mostrar ao abrir uma tela pela primeira vez", d.config.dicasAuto !== false, "Um convite rápido; dá para dizer “Agora não”.", 'data-mudar="tour-auto"')}
-      <p class="ajuda">Cada aba também tem o seu: toque no <b class="tour-q">?</b> ao lado do título. Todos ficam na <button class="link-acao" data-acao="ir" data-secao="ajuda" data-param="tutoriais">Central de ajuda</button>.</p>
-      <div class="botoes-linha"><button class="btn pequeno" data-acao="tour-zerar">Mostrar todos de novo</button><button class="btn pequeno" data-acao="primeiro-uso">✨ Configuração inicial</button><button class="btn pequeno" data-acao="novidades">🎉 O que há de novo</button></div>
+      <p class="ajuda">Cada aba também tem o seu: ${celular() ? "abra <b>Mais</b> e toque em <b>Como funciona esta tela</b>" : `toque no <b class="tour-q">?</b> do alto da tela`}. A lista completa fica na <button class="link-acao" data-acao="ir" data-secao="ajuda" data-param="tutoriais">Central de ajuda</button>.</p>
+      <div class="botoes-linha"><button class="btn pequeno" data-acao="tour-zerar">Mostrar todos de novo</button><button class="btn pequeno" data-acao="primeiro-uso">Configuração inicial</button><button class="btn pequeno" data-acao="novidades">O que há de novo</button></div>
     </div>` });
   }
 
@@ -521,37 +534,37 @@
     "tour-proximo": proximo,
     "tour-voltar": voltar,
     "tour-fechar": () => fechar(),
-    "tour-zerar": () => { const d = App().dados(); d.config.tutoriais = {}; d.config.dicasAuto = true; App().salvar("Pronto! As explicações aparecem de novo na primeira visita a cada tela."); }
+    "tour-zerar": () => { const d = App().dados(); d.config.tutoriais = {}; d.config.dicasAuto = true; App().salvar("As explicações aparecem de novo na primeira visita a cada tela."); }
   });
   App().registrarMudancas({
-    "tour-auto": (el) => { const d = App().dados(); d.config.dicasAuto = el.checked; App().salvar(el.checked ? "Convites ligados." : "Convites desligados — use o ? de cada tela quando quiser."); }
+    "tour-auto": (el) => { const d = App().dados(); d.config.dicasAuto = el.checked; App().salvar(el.checked ? "Convites ligados." : "Convites desligados. Os tutoriais continuam em Ajuda."); }
   });
 
   // ---------------------------------------------------------------------
   // "O que há de novo": aparece uma vez depois de uma atualização
   // ---------------------------------------------------------------------
   const NOVIDADES = {
-    versao: "4.3",
+    versao: "5.0",
     itens: [
-      ["📱", "Encaixado na tela do celular", "Nada mais rola de lado nem dá zoom sem querer. As janelas respeitam a barra do navegador do iPhone."],
-      ["🗂️", "Tabelas viraram listas", "Alimentos, Gastos, Em casa, Histórico do corpo, Treinos e Relatórios: cartões fáceis de ler, com “Mostrar todos” nas listas longas."],
-      ["🗓️", "Cardápio um dia por vez", "Na aba Semana, escolha o dia em S T Q Q S S D no topo."],
-      ["✨", "Telas mais enxutas", "Indicadores em duas colunas, abas na largura da tela, botões com nome, explicações longas em “ver mais” e a lista de compras mais compacta."],
-      ["🔎", "Da versão 4.2", "Leitor de código de barras, modo mercado, arrastar itens, “o de sempre”, foto guia e botões − / +."]
+      ["mais", "Registre escrevendo ou falando", "Toque no + e diga do seu jeito: “almocei a mesma coisa de ontem”, “pressão 12 por 8”, “esqueci o remédio”, “dormi das 23h às 7h”."],
+      ["saude", "Nova tela Saúde", "Remédios, pressão, glicemia, consultas, exames, vacinas e ficha médica. E um resumo em PDF para levar ao médico."],
+      ["dashboard", "O dia num arco", "A tela Hoje mostra a próxima coisa a fazer, com o botão que resolve."],
+      ["alimentacao", "Mais de 700 alimentos", "Da tabela brasileira e pratos como brigadeiro, sushi e parmegiana, com medidas de casa: colher, concha, fatia."],
+      ["paleta", "Visual novo", "Feito para o celular. O app inteiro acompanha a cor que você escolher em Aparência."]
     ]
   };
   function abrirNovidades() {
     const d = App().dados();
-    UI.abrirModal(`<div class="nov"><span class="nov-selo">Novidades · versão ${NOVIDADES.versao}</span><h3>O app ficou melhor 🎉</h3>
-      <ul class="nov-lista">${NOVIDADES.itens.map((x) => `<li><span class="nov-ic">${x[0]}</span><span><b>${esc(x[1])}</b><small>${x[2]}</small></span></li>`).join("")}</ul>
-      <div class="pu-rodape"><button class="btn" data-acao="nov-fechar">Fechar</button><button class="btn primario" data-acao="nov-ajuda">Abrir a Central de ajuda</button></div></div>`,
+    const m = UI.janela(`<div class="nov"><h3>O que mudou na versão ${NOVIDADES.versao}</h3><p class="ajuda">Seus dados continuam todos aqui.</p>
+      <ul class="nov-lista">${NOVIDADES.itens.map((x) => `<li><span class="nov-ic">${UI.svg(x[0])}</span><span><b>${esc(x[1])}</b><small>${x[2]}</small></span></li>`).join("")}</ul>
+      <div class="pu-rodape"><button class="btn" data-acao="nov-fechar">Agora não</button><button class="btn primario" data-acao="nov-tour">Mostrar na tela</button></div></div>`,
     { largo: true, semFoco: true, aoFechar: () => {
       d.config.novidadesVistas = NOVIDADES.versao; A.salvarDados(d, true, true);
       novidadesPendentes = false;
       // a tela atual pode ter um convite esperando
       setTimeout(() => { const r = App().rota(); if (r && podeConvidar(App().dados(), r.secao) && !ocupado()) iniciar(r.secao, { convite: true }); }, 700);
     } });
-    document.getElementById("modal").classList.add("modal-pu");
+    m.closest(".modal").classList.add("modal-pu");
   }
   App().aoSalvar((d, abertura) => {
     if (!abertura) return;
@@ -571,12 +584,11 @@
     tentar(0);
   });
   App().registrarAcoes({
-    // quem fechou já leu sobre o "?" — a tela Hoje não precisa do convite agora
-    "nov-fechar": () => { UI.fecharModal(); marcarVisto("dashboard"); },
-    "nov-ajuda": () => { UI.fecharModal(); marcarVisto("dashboard"); App().ir("ajuda"); },
-    "nov-tour": () => { UI.fecharModal(); App().ir("dashboard"); setTimeout(() => UI.aposVoltar(() => iniciar("dashboard")), 450); }
+    // quem fechou as novidades não precisa de outro convite em seguida
+    "nov-fechar": () => { marcarVisto("dashboard"); UI.fecharModal(); },
+    "nov-tour": () => { marcarVisto("dashboard"); UI.fecharModal(); UI.aposVoltar(() => { App().ir("dashboard"); setTimeout(() => iniciar("dashboard"), 450); }); }
   });
 
-  Object.assign(api, { TOURS, iniciar, fechar, ativo, cartaoAjustes, achar, abrirNovidades, NOVIDADES });
+  Object.assign(api, { TOURS, daTela, iniciar, fechar, ceder, ativo, cartaoAjustes, achar, abrirNovidades, NOVIDADES });
   global.Tutorial = api;
 })(window);

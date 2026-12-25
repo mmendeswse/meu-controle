@@ -71,10 +71,10 @@
   // resumo de um conjunto de dados (para a lista de cópias)
   // ---------------------------------------------------------------------
   function contar(d) {
-    const n = ["pesagens", "medidas", "refeicoes", "agua", "compras", "treinos", "series", "metas", "bemEstar", "habitoRegistros", "doses", "jejuns"].reduce((s, k) => s + ((d[k] || []).length), 0);
+    const n = ["pesagens", "medidas", "refeicoes", "agua", "compras", "treinos", "series", "metas", "bemEstar", "habitoRegistros", "doses", "jejuns", "sinais", "consultas", "exames", "vacinas"].reduce((s, k) => s + ((d[k] || []).length), 0);
     return { registros: n, nome: (d.usuarios && d.usuarios[0] && d.usuarios[0].nome) || "" };
   }
-  function temDados(d) { return !d.demo && contar(d).registros + (d.alimentos || []).length + (d.habitos || []).length + (d.remedios || []).length > 0; }
+  function temDados(d) { return !d.demo && contar(d).registros + ["alimentos", "habitos", "remedios", "fichas", "favoritas", "estoque", "produtos"].reduce((s, k) => s + ((d[k] || []).length), 0) > 0; }
   function nomeArquivo(data) { return "meu-controle-backup-" + (data || N.hoje(0)) + ".json"; }
   function textoDados(d) { return JSON.stringify(d); }
 
@@ -227,7 +227,7 @@
       return;
     }
     A.baixarArquivo(nomeArquivo(), texto, "application/json");
-    marcar("Backup salvo — veja a pasta de downloads.");
+    marcar("Backup salvo na pasta de downloads.");
   }
   function adiar(dias) {
     const d = global.App.dados();
@@ -246,6 +246,7 @@
     if (b.intervalo === 0) return false;
     if (b.adiadoAte && b.adiadoAte > N.hoje(0)) return false;
     if (estado.pasta && estado.permissaoPasta === "granted") return false;
+    if (global.Sync && global.Sync.emDia && global.Sync.emDia()) return false; // a conta sincronizada já é uma cópia fora do aparelho
     const dias = diasDesde(d);
     return dias == null ? contar(d).registros >= 5 : dias >= intervalo(d);
   }
@@ -253,12 +254,9 @@
     if (!precisaLembrar(d)) return "";
     const dias = diasDesde(d);
     const pausada = estado.pasta && estado.permissaoPasta !== "granted";
-    return `<section class="card aviso-backup">
-      <span class="ab-ic">🛟</span>
-      <div class="ab-txt"><b>${pausada ? "Backup automático pausado" : dias == null ? "Faça o primeiro backup" : `Último backup há ${dias} dias`}</b>
-        <small>${pausada ? "O navegador pediu para confirmar o acesso à pasta de backup." : "Seus dados ficam só neste aparelho. Uma cópia fora dele evita perder tudo se o aparelho sumir ou for formatado."}</small></div>
-      <div class="botoes-linha">${pausada ? `<button class="btn primario" data-acao="backup-reativar-pasta">Reativar</button>` : `<button class="btn primario" data-acao="backup-agora">${UI.svg("download")}Fazer backup</button>`}<button class="btn" data-acao="backup-adiar">Amanhã</button></div>
-    </section>`;
+    return UI.faixa({ chave: "faixa-backup", icone: "escudo", cor: "var(--aviso-txt)", titulo: pausada ? "Backup automático pausado" : dias == null ? "Faça o primeiro backup" : `Último backup há ${dias} dias`,
+      texto: pausada ? "O navegador pede para confirmar o acesso à pasta." : "Uma cópia fora daqui protege os seus dados.",
+      acoes: `${pausada ? `<button class="btn pequeno" data-acao="backup-reativar-pasta">Reativar</button>` : `<button class="btn pequeno" data-acao="backup-agora">Fazer</button>`}<button class="btn-ic" data-acao="backup-adiar" aria-label="Lembrar amanhã">${UI.svg("fechar")}</button>` });
   }
 
   // ---------------------------------------------------------------------
@@ -268,34 +266,35 @@
     const dt = new Date(iso);
     return UI.rotuloRelativo(N.isoLocal(dt)) + ", " + dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
+  // no meio de uma frase: "hoje às 10:50", "em 16/12/2026 às 10:50"
+  function quandoFrase(iso) {
+    const dt = new Date(iso), dia = N.isoLocal(dt), rel = UI.rotuloRelativo(dia).toLowerCase(), hora = " às " + dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return /^(hoje|ontem)/.test(rel) ? rel + hora : /^\d/.test(rel) ? "em " + rel + hora : rel + ", em " + UI.dataCurta(dia);
+  }
   function cartaoAjustes(d) {
     if (estado.copias == null) { estado.copias = []; listar().then(() => { if (global.App.rota().secao === "configuracoes") global.App.renderizar(); }); }
     const b = d.config.backup || {};
     const ult = d.config.ultimoBackup ? fmtQuando(d.config.ultimoBackup) : "nunca";
     const pastaOk = estado.pasta && estado.permissaoPasta === "granted";
     const copias = estado.copias || [];
-    const persist = estado.persistente === true ? "✅ Ativa — o navegador não apaga os dados sozinho." : estado.persistente === "indisponivel" ? "Não disponível neste navegador." : "O navegador ainda não concedeu (no iPhone, instale o app para ficar protegido).";
-    return UI.card({ titulo: "Backup e restauração", sub: `último backup: ${ult}`, id: "sec-backup", corpo: `<div class="pad bk">
-      <div class="bk-camadas">
-        <div class="bk-camada"><span>🛡️</span><div><b>Proteção do navegador</b><small>${persist}</small></div></div>
-        <div class="bk-camada"><span>🗂️</span><div><b>Cópias automáticas neste aparelho</b><small>${copias.length ? `${copias.length} ${UI.plural(copias.length, "cópia guardada", "cópias guardadas")} — uma por dia e antes de restaurar ou apagar algo.` : "Começam a ser feitas a partir de hoje."}</small></div></div>
-        <div class="bk-camada${pastaOk ? " ok" : ""}"><span>☁️</span><div><b>Backup automático numa pasta</b><small>${!suportaPasta() ? "Disponível no Chrome ou Edge do computador. No celular, use o backup em 1 toque." : pastaOk ? `Ligado em “${esc(estado.pasta.name)}”. Grava sozinho depois das alterações${b.ultimoAuto ? " · último: " + fmtQuando(b.ultimoAuto) : ""}.` : estado.pasta ? "Pausado: o navegador pede para confirmar o acesso à pasta." : "Escolha a pasta do Google Drive, OneDrive ou Dropbox do computador e o backup vai para a nuvem sozinho."}</small>
-          ${suportaPasta() ? `<div class="botoes-linha">${pastaOk ? `<button class="btn pequeno" data-acao="backup-pasta">Trocar pasta</button><button class="btn pequeno" data-acao="backup-desligar-pasta">Desligar</button>` : estado.pasta ? `<button class="btn pequeno primario" data-acao="backup-reativar-pasta">Reativar</button><button class="btn pequeno" data-acao="backup-desligar-pasta">Desligar</button>` : `<button class="btn pequeno primario" data-acao="backup-pasta">Escolher pasta</button>`}</div>` : ""}</div></div>
+    const persist = estado.persistente === true ? "Ativa. O navegador não apaga os dados sozinho." : estado.persistente === "indisponivel" ? "Não disponível neste navegador." : "O navegador ainda não garantiu. No iPhone, instale o app para ficar protegido.";
+    const camada = (ic, r, texto, ok, extra) => `<div class="bk-camada${ok ? " ok" : ""}"><span>${UI.svg(ic)}</span><div><b>${r}</b><small>${texto}</small>${extra || ""}</div></div>`;
+    const btn = (acao, r, p) => `<button class="btn pequeno${p ? " primario" : ""}" data-acao="${acao}">${r}</button>`;
+    const pasta = !suportaPasta() ? "" : pastaOk ? btn("backup-pasta", "Trocar pasta") + btn("backup-desligar-pasta", "Desligar") : estado.pasta ? btn("backup-reativar-pasta", "Reativar", true) + btn("backup-desligar-pasta", "Desligar") : btn("backup-pasta", "Escolher pasta");
+    return UI.card({ titulo: "Cópia de segurança", sub: `último backup: ${ult.toLowerCase()}`, id: "sec-backup", corpo: `<div class="bk">
+      <p class="ajuda">Um arquivo com todos os seus registros. Guarde fora deste aparelho: no Drive, no e-mail ou no computador.</p>
+      <div class="botoes-linha"><button class="btn primario" data-acao="backup-agora">${UI.svg("download")}Fazer backup agora</button><button class="btn" data-acao="importar-backup">${UI.svg("upload")}Restaurar</button></div>
+      <label class="linha-sel"><span><b>Lembrar de fazer backup</b><small>Na tela Hoje, se não houver outra cópia em dia.</small></span>
+        <select class="sel" data-mudar="backup-intervalo">${UI.opcoes([{ v: 3, r: "a cada 3 dias" }, { v: 7, r: "toda semana" }, { v: 14, r: "a cada 2 semanas" }, { v: 30, r: "todo mês" }, { v: 0, r: "não lembrar" }], b.intervalo == null ? 7 : b.intervalo)}</select></label></div>` }) +
+      UI.card({ titulo: "O que já protege seus dados", corpo: `<div class="bk-camadas">
+        ${camada("escudo", "Proteção do navegador", persist, estado.persistente === true)}
+        ${camada("copiar", "Cópias neste aparelho", copias.length ? `${copias.length} ${UI.plural(copias.length, "guardada", "guardadas")}. Uma por dia e mais uma antes de restaurar ou apagar algo.` : "Começam a ser feitas hoje.", copias.length > 0)}
+        ${camada("sync", "Backup automático numa pasta", !suportaPasta() ? "Funciona no Chrome ou no Edge do computador." : pastaOk ? `Ligado em “${esc(estado.pasta.name)}”. Grava sozinho depois das alterações${b.ultimoAuto ? ". Último: " + fmtQuando(b.ultimoAuto).toLowerCase() : ""}.` : estado.pasta ? "Pausado: o navegador pede para confirmar o acesso à pasta." : "Escolha uma pasta do Google Drive, OneDrive ou Dropbox e o backup vai para a nuvem sozinho.", pastaOk, pasta ? `<div class="botoes-linha">${pasta}</div>` : "")}
       </div>
-      <div class="botoes-linha">
-        <button class="btn primario" data-acao="backup-agora">${UI.svg("download")}Fazer backup agora</button>
-        <button class="btn" data-acao="importar-backup">${UI.svg("upload")}Restaurar de um arquivo</button>
-        <button class="btn" data-acao="copiar-backup">${UI.svg("copiar")}Copiar como texto</button>
-        <button class="btn" data-acao="colar-backup">Colar texto</button>
-      </div>
-      <label class="linha-sel"><span><b>Lembrar de fazer backup</b><small>Um aviso na tela Hoje (some quando a pasta automática está ligada).</small></span>
-        <select class="sel" data-mudar="backup-intervalo">${UI.opcoes([{ v: 3, r: "a cada 3 dias" }, { v: 7, r: "toda semana" }, { v: 14, r: "a cada 2 semanas" }, { v: 30, r: "todo mês" }, { v: 0, r: "não lembrar" }], b.intervalo == null ? 7 : b.intervalo)}</select></label>
-      ${copias.length ? `<details class="bk-copias"><summary>Restaurar uma cópia automática (${copias.length})</summary>
-        <ul>${copias.map((c) => `<li><div><b>${c.tipo === "diaria" ? "Início do dia" : "Cópia de segurança"}</b><small>${fmtQuando(c.quando)}${c.tipo === "seguranca" ? " · " + esc(c.nome) : ""} · ${c.registros} registros · ${UI.numAuto(c.tamanho / 1024, 0)} KB</small></div>
-          <span><button class="btn pequeno" data-acao="backup-baixar-copia" data-k="${esc(c.chave)}" title="Baixar como arquivo">${UI.svg("download")}</button><button class="btn pequeno" data-acao="backup-restaurar-copia" data-k="${esc(c.chave)}">Restaurar</button></span></li>`).join("")}</ul></details>` : ""}
-      <div class="sechead">Exportação</div>
-      <div class="botoes-linha"><button class="btn" data-acao="exportar-planilha">${UI.svg("download")}Tudo em Excel (.xlsx)</button><button class="btn" data-acao="ir" data-secao="relatorios">Relatório do período</button></div>
-    </div>` });
+      ${copias.length ? `<details class="bk-copias" data-chave="bk-copias"><summary>Voltar para uma cópia deste aparelho</summary>
+        <ul>${copias.map((c) => `<li><div><b>${fmtQuando(c.quando)}</b><small>${c.tipo === "diaria" ? "" : esc(c.nome) + ", "}${UI.numAuto(c.registros, 0)} registros</small></div>
+          <span><button class="btn-ic" data-acao="backup-baixar-copia" data-k="${esc(c.chave)}" aria-label="Baixar esta cópia">${UI.svg("download")}</button><button class="btn pequeno" data-acao="backup-restaurar-copia" data-k="${esc(c.chave)}">Voltar</button></span></li>`).join("")}</ul></details>` : ""}` }) +
+      UI.card({ titulo: "Levar para outro lugar", corpo: `<div class="botoes-linha"><button class="btn" data-acao="exportar-planilha">${UI.svg("download")}Tudo em Excel</button><button class="btn" data-acao="copiar-backup">${UI.svg("copiar")}Copiar como texto</button><button class="btn" data-acao="colar-backup">Colar texto</button></div>` });
   }
 
   // ---------------------------------------------------------------------
@@ -335,5 +334,15 @@
   protegerArmazenamento();
   carregarPasta().then(() => { if (global.App.dados()) global.App.renderizar(); });
 
-  global.Backup = { estado, protegerArmazenamento, copiaDoDia, copiaDeSeguranca, listar, lerCopia, escolherPasta, gravarNaPasta, backupAgora, precisaLembrar, cartaoHoje, cartaoAjustes, suportaPasta, temDados };
+  // mostra o que tem no arquivo antes de trocar os dados; os de agora ficam numa cópia de segurança
+  function confirmarRestauracao(obj) {
+    const c = contar(obj), agora = contar(global.App.dados()), quando = (obj.config && obj.config.ultimoBackup) || obj.atualizadoEm;
+    const dias = quando ? Math.floor((Date.now() - new Date(quando).getTime()) / 864e5) : 0;
+    UI.confirmar({
+      titulo: "Restaurar este backup?", rotulo: "Restaurar",
+      html: `${quando ? `Foi feito <b>${esc(quandoFrase(quando))}</b> e tem` : "Tem"} <b>${UI.numAuto(c.registros, 0)} registros</b>${c.nome && c.nome !== "Eu" ? ` de ${esc(c.nome.split(" ")[0])}` : ""}. ${agora.registros ? `Ele entra no lugar dos ${UI.numAuto(agora.registros, 0)} registros deste aparelho${dias > 1 && agora.registros > c.registros ? ", que são mais recentes" : ""}. Os de agora ficam numa cópia de segurança, aqui em Backup.` : ""}`,
+      aoConfirmar: () => { try { global.App.substituirDados(A.substituir(obj)); UI.toast("Backup restaurado."); } catch (e) { console.error(e); UI.toast("Não consegui restaurar esse arquivo."); } }
+    });
+  }
+  global.Backup = { estado, confirmarRestauracao, protegerArmazenamento, copiaDoDia, copiaDeSeguranca, listar, lerCopia, escolherPasta, gravarNaPasta, backupAgora, precisaLembrar, cartaoHoje, cartaoAjustes, suportaPasta, temDados };
 })(window);

@@ -23,7 +23,7 @@
     d.config.boasVindas = false;
     d.config.ultimoBackup = new Date(Date.now() - 9 * 86400000).toISOString();
     const eu = id();
-    d.usuarios = [{ id: eu, nome: "Você (exemplo)", altura: 1.75, pesoInicial: null, objetivo: "Recomposição corporal", dataInicio: H(-84), obs: "Perfil de exemplo — edite em Ajustes." }];
+    d.usuarios = [{ id: eu, nome: "Você (exemplo)", altura: 1.75, pesoInicial: null, objetivo: "Recomposição corporal", dataInicio: H(-84), obs: "Perfil de exemplo. Edite em Ajustes." }];
 
     // ---------------------------------------------------------------
     // alimentos (valores aproximados de tabelas nutricionais)
@@ -98,7 +98,7 @@
 
     // água
     for (let k = -27; k < 0; k++) d.agua.push({ id: id(), usuarioId: eu, data: H(k), ml: Math.round((2000 + rnd() * 1300) / 50) * 50, hora: "21:00" });
-    [["08:10", 500], ["10:30", 250], ["12:45", 500], ["15:00", 250]].forEach((x) => d.agua.push({ id: id(), usuarioId: eu, data: H(0), ml: x[1], hora: x[0] }));
+    [["08:10", 500], ["10:30", 250], ["12:45", 500], ["15:00", 250]].filter((x) => x[0] <= N.horaAgora()).forEach((x) => d.agua.push({ id: id(), usuarioId: eu, data: H(0), ml: x[1], hora: x[0] }));
 
     // ---------------------------------------------------------------
     // estoque (alguns abaixo do mínimo, de propósito)
@@ -151,13 +151,13 @@
       exs.forEach((e, k) => d.exercicios.push({ id: id(), fichaId: f.id, nome: e[0], grupo: e[1], series: e[2], repMin: e[3], repMax: e[4], descanso: e[7] || "90s", obs: "", ordem: k + 1, _base: e[5], _inc: e[6] }));
       return f;
     }
-    const fA = ficha("Treino A — Peito + Tríceps", ["Peito", "Tríceps"], [
+    const fA = ficha("Treino A: peito e tríceps", ["Peito", "Tríceps"], [
       ["Supino reto", "Peito", 4, 8, 12, 60, 1.6], ["Supino inclinado", "Peito", 4, 8, 12, 50, 1.2], ["Crucifixo", "Peito", 3, 10, 15, 14, 0.5, "60s"], ["Tríceps pulley", "Tríceps", 3, 10, 15, 25, 1, "60s"]], 1);
-    const fB = ficha("Treino B — Costas + Bíceps", ["Costas", "Bíceps"], [
+    const fB = ficha("Treino B: costas e bíceps", ["Costas", "Bíceps"], [
       ["Puxada frontal", "Costas", 4, 8, 12, 55, 1.5], ["Remada curvada", "Costas", 4, 8, 12, 50, 1.2], ["Remada baixa", "Costas", 3, 10, 12, 45, 1], ["Rosca direta", "Bíceps", 3, 10, 12, 20, 0.5, "60s"], ["Rosca martelo", "Bíceps", 3, 10, 12, 12, 0.5, "60s"]], 2);
-    const fC = ficha("Treino C — Pernas", ["Pernas", "Glúteos"], [
+    const fC = ficha("Treino C: pernas", ["Pernas", "Glúteos"], [
       ["Agachamento livre", "Pernas", 4, 6, 10, 80, 2.5, "120s"], ["Leg press", "Pernas", 4, 10, 12, 140, 5], ["Cadeira extensora", "Pernas", 3, 12, 15, 45, 1, "60s"], ["Mesa flexora", "Pernas", 3, 10, 12, 35, 1, "60s"], ["Panturrilha em pé", "Pernas", 4, 12, 15, 60, 2, "45s"]], 3);
-    const fD = ficha("Treino D — Ombros + Abdômen", ["Ombros", "Abdômen"], [
+    const fD = ficha("Treino D: ombros e abdômen", ["Ombros", "Abdômen"], [
       ["Desenvolvimento com halteres", "Ombros", 4, 8, 10, 18, 0.5], ["Elevação lateral", "Ombros", 3, 12, 15, 8, 0.25, "60s"], ["Face pull", "Ombros", 3, 12, 15, 20, 1, "60s"], ["Abdominal na polia", "Abdômen", 3, 12, 15, 30, 1, "60s"]], 4);
     const plano = [[1, fA, "18:00"], [2, fB, "18:00"], [4, fC, "18:00"], [5, fD, "18:00"]];
     plano.forEach((p) => d.planoSemanal.push({ id: id(), usuarioId: eu, diaSemana: p[0], tipo: "treino", fichaId: p[1].id, treino: p[1].nome, grupos: p[1].grupos.slice(), horario: p[2], obs: "" }));
@@ -279,14 +279,14 @@
     const dorflex = { id: id(), usuarioId: eu, nome: "Analgésico", tipo: "Remédio", qtdDose: 1, unidadeDose: "comprimido", porDose: 1, dose: "1 comprimido", frequencia: "sob-demanda", dias: [1, 2, 3, 4, 5, 6, 7], intervaloDias: 2,
       horarios: [], inicio: H(-60), fim: null, estoque: 9, estoqueMinimo: 3, instrucao: "Depois de comer", obs: "Só se tiver dor de cabeça forte", ativo: true, criadoEm: new Date(Date.now() - 60 * 86400000).toISOString() };
     d.remedios.push(vitd, creat, omega, dorflex);
-    for (let i = 30; i >= 1; i--) {
+    for (let i = 60; i >= 1; i--) {
       const dia = H(-i), dow = N.diaSemana(dia);
       if (rnd() < 0.92) d.doses.push({ id: id(), remedioId: vitd.id, data: dia, horario: "08:00", status: "Tomado", hora: "08:" + String(Math.floor(rnd() * 40)).padStart(2, "0") });
       if (rnd() < 0.85) d.doses.push({ id: id(), remedioId: creat.id, data: dia, horario: "19:30", status: rnd() < 0.95 ? "Tomado" : "Pulado", hora: "19:" + String(30 + Math.floor(rnd() * 29)).padStart(2, "0") });
-      if ([1, 3, 5].indexOf(dow) !== -1 && rnd() < 0.9) d.doses.push({ id: id(), remedioId: omega.id, data: dia, horario: "12:45", status: "Tomado", hora: "13:0" + Math.floor(rnd() * 9) });
+      if (i <= 45 && [1, 3, 5].indexOf(dow) !== -1 && rnd() < 0.9) d.doses.push({ id: id(), remedioId: omega.id, data: dia, horario: "12:45", status: "Tomado", hora: "13:0" + Math.floor(rnd() * 9) });
     }
     d.doses.push({ id: id(), remedioId: dorflex.id, data: H(-9), horario: "15:20", status: "Tomado", hora: "15:20", extra: true });
-    d.doses.push({ id: id(), remedioId: vitd.id, data: H(0), horario: "08:00", status: "Tomado", hora: "08:12" });
+    if (N.horaAgora() >= "08:12") d.doses.push({ id: id(), remedioId: vitd.id, data: H(0), horario: "08:00", status: "Tomado", hora: "08:12" });
 
     // jejuns: 16:8 algumas vezes por semana nas últimas semanas
     for (let i = 26; i >= 1; i--) {
@@ -298,6 +298,31 @@
     }
     const ontem = new Date(); ontem.setDate(ontem.getDate() - 1); ontem.setHours(20, 40, 0, 0);
     if (Date.now() - ontem.getTime() < 20 * 3600000) d.jejuns.push({ id: id(), usuarioId: eu, inicio: ontem.toISOString(), fim: null, metaHoras: 16, obs: "" });
+
+    // ---------------------------------------------------------------
+    // saúde: pressão medida em casa, exames, consultas e vacinas (nomes inventados)
+    // ---------------------------------------------------------------
+    const hora = (h, m) => String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+    const sinal = (o) => d.sinais.push(Object.assign({ id: id(), usuarioId: eu, valor2: null, pulso: null, momento: "", obs: "" }, o));
+    for (let i = 66; i >= 0; i--) {
+      if (i > 0 ? rnd() > 0.42 : N.horaAgora() < "07:46") continue;
+      // cai devagar ao longo das semanas, com a variação normal de um dia para o outro
+      const queda = (66 - i) / 66, manha = i === 0 || rnd() < 0.6;
+      sinal({ tipo: "pressao", data: H(-i), hora: manha ? hora(7, 5 + Math.floor(rnd() * 40)) : hora(21, Math.floor(rnd() * 50)), valor: Math.round(133 - queda * 11 + (rnd() - 0.5) * 11 + (manha ? 0 : 3)), valor2: Math.round(85 - queda * 7 + (rnd() - 0.5) * 7), pulso: Math.round(68 + (rnd() - 0.5) * 12) });
+    }
+    [58, 44, 30, 16, 3].forEach((i, k) => sinal({ tipo: "glicemia", data: H(-i), hora: "06:40", valor: [101, 98, 97, 93, 91][k], momento: "jejum" }));
+    sinal({ tipo: "temperatura", data: H(-21), hora: "18:20", valor: 38.2, obs: "gripe" }); sinal({ tipo: "temperatura", data: H(-20), hora: "09:10", valor: 37.6 }); sinal({ tipo: "temperatura", data: H(-19), hora: "09:30", valor: 36.5 });
+    sinal({ tipo: "oxigenio", data: H(-21), hora: "18:25", valor: 97 });
+    const EX = [["Glicemia de jejum", "mg/dL", 102, 93, 70, 99], ["Hemoglobina glicada", "%", 5.7, 5.4, null, 5.7], ["Colesterol total", "mg/dL", 214, 186, null, 190], ["Colesterol LDL", "mg/dL", 139, 116, null, 130], ["Colesterol HDL", "mg/dL", 43, 49, 40, null], ["Triglicerídeos", "mg/dL", 163, 118, null, 150], ["Vitamina D", "ng/mL", 21, 27, 30, 60], ["TSH", "µUI/mL", 2.1, 1.9, 0.4, 4.5]];
+    [[H(-190), 2], [H(-24), 3]].forEach((c) => EX.forEach((e) => d.exames.push({ id: id(), usuarioId: eu, data: c[0], nome: e[0], valor: e[c[1]], unidade: e[1], refMin: e[4], refMax: e[5], laboratorio: "Laboratório Exemplo", obs: "" })));
+    const con = (o) => d.consultas.push(Object.assign({ id: id(), usuarioId: eu, hora: "", tipo: "Consulta", titulo: "", profissional: "", local: "", telefone: "", perguntas: [], anotacoes: "", status: "feita" }, o));
+    con({ data: H(6), hora: "14:30", titulo: "Cardiologista", profissional: "Dra. Helena Exemplo", local: "Clínica Exemplo, sala 12", status: "marcada", perguntas: [{ t: "A pressão em casa caiu. Continuo medindo todo dia?", ok: false }, { t: "Posso voltar a correr?", ok: false }, { t: "Preciso repetir a vitamina D?", ok: false }] });
+    con({ data: H(41), hora: "09:00", tipo: "Dentista", titulo: "Dentista", local: "Consultório Exemplo", status: "marcada" });
+    con({ data: H(-62), hora: "10:20", titulo: "Clínico geral", profissional: "Dr. Paulo Exemplo", local: "Clínica Exemplo", anotacoes: "Pressão no limite. Medir em casa por dois meses, diminuir o sal e voltar com os exames.", perguntas: [{ t: "Preciso de remédio para pressão?", ok: true }] });
+    con({ data: H(-131), hora: "16:00", tipo: "Dentista", titulo: "Dentista", local: "Consultório Exemplo", anotacoes: "Limpeza. Voltar em seis meses." });
+    const vac = (nome, dose, data, proxima) => d.vacinas.push({ id: id(), usuarioId: eu, nome, dose, data, proxima: proxima || "", local: "Posto de saúde", lote: "", obs: "" });
+    vac("Gripe (influenza)", "Anual", H(-236), H(129)); vac("Hepatite B", "1ª dose", H(-190)); vac("Hepatite B", "2ª dose", H(-160), H(11)); vac("Covid-19", "Reforço", H(-410)); vac("dT (difteria e tétano)", "Reforço", H(-900));
+    d.ficha = { sangue: "O+", alergias: "Amoxicilina (mancha na pele)", condicoes: "Pressão no limite, em acompanhamento", cirurgias: "", plano: "", cartao: "", sus: "", medico: "Dr. Paulo Exemplo", obs: "", contatos: [{ nome: "Ana, irmã", tel: "(11) 90000-0000" }], atualizadoEm: H(-24) };
 
     d.config.aparencia = Object.assign({}, d.config.aparencia, { avatar: "😎", avatarCor: "azul" });
     return d;

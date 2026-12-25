@@ -1,12 +1,13 @@
 /**
  * ux.js
  * -----------------------------------------------------------------------
- * Detalhes de experiência no estilo dos apps de saúde:
- *  - transição entre telas: a tela nova desliza para o lado (indo para
- *    frente ou voltando no menu) e as abas trocam com um esmaecer rápido;
- *  - no celular, ao rolar, o título grande da tela "sobe" para a barra do
- *    topo (como no app Saúde do iPhone);
- *  - toque nas abas com um "pulinho" do ícone e vibração curta.
+ * Movimento e toque da moldura do app:
+ *  - transição entre telas: a tela nova entra pelo lado (indo para frente
+ *    ou voltando no menu) e as abas trocam com um esmaecer rápido;
+ *  - a aba aberta fica sempre à vista quando a fileira rola para o lado;
+ *  - vibração curta nas abas e nos círculos de marcar;
+ *  - sem zoom de pinça: a tela fica do tamanho do celular (o tamanho da
+ *    letra se ajusta em Ajustes → Aparência).
  * Tudo respeita "Animações" desligado em Ajustes e a preferência do
  * sistema por menos movimento.
  * -----------------------------------------------------------------------
@@ -36,7 +37,7 @@
     const atual = { secao: rota.secao, param: rota.param || null };
     const de = anterior;
     anterior = atual;
-    tituloTopo(true);
+    centrarAbas();
     if (primeira) { primeira = false; return; }
     if (!de || calmo()) return;
     let tipo = null;
@@ -51,53 +52,46 @@
     c._fimAnim = setTimeout(() => c.classList.remove("entra-" + tipo), 420);
   });
 
-  // ---------------------------------------------------------------------
-  // título que sobe para a barra do topo ao rolar (celular)
-  // ---------------------------------------------------------------------
-  let el = null, pendente = false;
-  function garantir() {
-    if (el) return el;
-    const barra = document.getElementById("sidebar");
-    if (!barra) return null;
-    el = document.createElement("span");
-    el.className = "titulo-topo"; el.setAttribute("aria-hidden", "true");
-    barra.appendChild(el);
-    return el;
-  }
-  function tituloTopo(novaTela) {
-    if (pendente && !novaTela) return;
-    pendente = true;
-    requestAnimationFrame(() => {
-      pendente = false;
-      const t = garantir();
-      if (!t) return;
-      const h1 = document.querySelector("#conteudo .cabecalho-pagina h1, #conteudo .cab-hoje h1");
-      if (novaTela && h1) {
-        const copia = h1.cloneNode(true);
-        copia.querySelectorAll("button").forEach((b) => b.remove());
-        t.textContent = copia.textContent.trim();
-      }
-      const barra = document.getElementById("sidebar");
-      const limite = barra ? barra.getBoundingClientRect().bottom : 60;
-      const rolou = !!h1 && global.matchMedia("(max-width: 860px)").matches && h1.getBoundingClientRect().bottom < limite + 4;
-      html.classList.toggle("titulo-rolado", rolou);
+  // fileiras de abas que não cabem: mostra a aberta no meio
+  function centrarAbas(raiz) {
+    (raiz || document.getElementById("conteudo")).querySelectorAll(".abas, .chips-filtro").forEach((a) => {
+      if (a.scrollWidth <= a.clientWidth + 2) return;
+      const at = a.querySelector("button.ativo");
+      if (!at) return;
+      const alvo = at.offsetLeft - (a.clientWidth - at.offsetWidth) / 2;
+      const visivel = at.offsetLeft >= a.scrollLeft && at.offsetLeft + at.offsetWidth <= a.scrollLeft + a.clientWidth;
+      if (!visivel || !a.dataset.centrada) { a.scrollLeft = Math.max(0, alvo); a.dataset.centrada = "1"; }
     });
   }
-  global.addEventListener("scroll", () => tituloTopo(false), { passive: true });
-  global.addEventListener("resize", () => tituloTopo(false), { passive: true });
 
-  // ---------------------------------------------------------------------
-  // abas: pulinho do ícone e vibração curta
-  // ---------------------------------------------------------------------
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest("#tabBar button");
-    if (!b) return;
+  // vibração curta ao marcar algo ou trocar de aba
+  function vibrar(ms) {
     const ap = (App().dados() && App().dados().config.aparencia) || {};
-    if (ap.vibrar !== false && navigator.vibrate) { try { navigator.vibrate(6); } catch (x) { /* sem suporte */ } }
-    if (calmo()) return;
-    b.classList.remove("pulo"); void b.offsetWidth; b.classList.add("pulo");
-    setTimeout(() => b.classList.remove("pulo"), 400);
+    if (ap.vibrar !== false && navigator.vibrate) { try { navigator.vibrate(ms); } catch (x) { /* sem suporte */ } }
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("#tabBar button, .check:not([disabled]), [data-vibra]");
+    if (b) vibrar(b.closest("#tabBar") ? 6 : 12);
   }, true);
 
-  global.UX = { tituloTopo };
+  // sem zoom: o iPhone ignora o "user-scalable=no" desde o iOS 10
+  ["gesturestart", "gesturechange"].forEach((ev) => document.addEventListener(ev, (e) => { if (!e.target.closest || !e.target.closest("[data-zoom]")) e.preventDefault(); }, { passive: false }));
+  document.addEventListener("touchmove", (e) => { if (e.touches && e.touches.length > 1 && e.cancelable && !(e.target.closest && e.target.closest("[data-zoom]"))) e.preventDefault(); }, { passive: false });
+
+  // com o teclado do celular aberto, a barra de baixo sai da frente e a
+  // janela aberta sobe para ficar inteira acima dele (--teclado, em base.css)
+  if (global.visualViewport) {
+    const vv = global.visualViewport;
+    const medir = () => {
+      const f = document.activeElement, campo = f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.nodeName) && !/^(checkbox|radio|range|button|file)$/.test(f.type || "");
+      const aberto = !!campo && global.innerHeight - vv.height > 140;
+      document.body.classList.toggle("teclado", aberto);
+      html.style.setProperty("--teclado", (aberto ? Math.max(0, Math.round(global.innerHeight - vv.height - vv.offsetTop)) : 0) + "px");
+    };
+    vv.addEventListener("resize", medir);
+    vv.addEventListener("scroll", medir);
+    document.addEventListener("focusout", () => setTimeout(medir, 80));
+  }
+
+  global.UX = { calmo, vibrar, centrarAbas };
 })(window);

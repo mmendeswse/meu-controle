@@ -182,7 +182,7 @@
       if (!N.compativeis(e.unidade, un)) e.unidade = un;
       d.estoque.push(e);
     }
-    const conv = N.converter(qtd, un, e.unidade);
+    const conv = AL.converter(a, qtd, un, e.unidade);
     if (conv == null) return null;
     const antes = Number(e.quantidade) || 0;
     e.quantidade = N.arred(Math.max(0, antes + conv), 3);
@@ -250,10 +250,10 @@
       const a = AL.alimento(d, id);
       if (!a) return;
       const e = estoqueDoAlimento(d, id);
-      const emEstoque = e ? (N.converter(e.quantidade, e.unidade, a.unidade) || 0) : 0;
-      const minimo = e && N.temValor(e.minimo) ? (N.converter(e.minimo, e.unidade, a.unidade) || 0) : 0;
+      const emEstoque = e ? (AL.converter(a, e.quantidade, e.unidade, a.unidade) || 0) : 0;
+      const minimo = e && N.temValor(e.minimo) ? (AL.converter(a, e.minimo, e.unidade, a.unidade) || 0) : 0;
       const plan = planejado[id] || 0;
-      const naLista = N.soma(d.compras.filter((c) => pendente(c) && c.alimentoId === id && !c.auto), (c) => N.converter(c.quantidade, c.unidade, a.unidade) || 0);
+      const naLista = N.soma(d.compras.filter((c) => pendente(c) && c.alimentoId === id && !c.auto), (c) => AL.converter(a, c.quantidade, c.unidade, a.unidade) || 0);
       const falta = Math.max(0, plan + minimo - emEstoque);
       const faltaDescontada = Math.max(0, falta - naLista);
       out.push({ alimento: a, planejado: plan, emEstoque, minimo, naLista, falta, faltaComprar: faltaDescontada, temEstoque: !!e, urgente: (proximos[id] || 0) > emEstoque + naLista });
@@ -271,12 +271,21 @@
     else q = Math.max(1, Math.ceil(q - 1e-9));
     return { quantidade: q, unidade: un };
   }
+  function numeros(t) { return (String(t || "").match(/[a-zí]+ \d+(?:[.,]\d+)*/gi) || []).join("|"); }
+  function motivoLimpo(c) { return String(c.motivo || "").replace(/ · /g, ", "); }
   function motivoTexto(n) {
     const p = [];
     if (n.planejado > 0) p.push("planejado " + N.qtdLegivel(n.planejado, n.alimento.unidade));
     if (n.minimo > 0) p.push("mínimo " + N.qtdLegivel(n.minimo, n.alimento.unidade));
     p.push("em casa " + N.qtdLegivel(n.emEstoque, n.alimento.unidade));
-    return p.join(" · ");
+    return p.join(", ");
+  }
+  // excluído à mão: o app não põe de volta sozinho até o mês virar
+  function deixarFora(d, alimentoId) {
+    const mes = mesAtual(), f = {};
+    Object.keys(d.config.integracao.foraDaLista || {}).forEach((k) => { if (d.config.integracao.foraDaLista[k] === mes) f[k] = mes; });
+    f[alimentoId] = mes;
+    d.config.integracao.foraDaLista = f;
   }
   function novoItemDeNecessidade(d, n, auto) {
     const a = n.alimento;
@@ -318,14 +327,18 @@
     // o que foi marcado como "já tenho" na lista deste mês não volta como automático
     const temNoMes = {};
     doMes(d, mesAtual()).forEach((c) => { if (c.status === "Tenho" && c.alimentoId) temNoMes[c.alimentoId] = true; });
-    nec.forEach((n) => { if (n.faltaComprar > 0.0001 && !temNoMes[n.alimento.id]) precisa[n.alimento.id] = n; });
+    // nem o que a pessoa excluiu da lista este mês
+    const fora = d.config.integracao.foraDaLista || {}, mes = mesAtual();
+    nec.forEach((n) => { if (n.faltaComprar > 0.0001 && !temNoMes[n.alimento.id] && fora[n.alimento.id] !== mes) precisa[n.alimento.id] = n; });
     // atualiza ou remove os automáticos existentes
     d.compras = d.compras.filter((c) => {
       if (!(pendente(c) && c.auto)) return true;
       const n = precisa[c.alimentoId];
       if (!n) { removidos++; return false; }
       const novo = novoItemDeNecessidade(d, n, true);
-      c.quantidade = novo.quantidade; c.unidade = novo.unidade; c.precoEstimado = novo.precoEstimado; c.motivo = novo.motivo;
+      c.quantidade = novo.quantidade; c.unidade = novo.unidade; c.precoEstimado = novo.precoEstimado;
+      // aparelhos ainda na 4.3 escrevem o motivo de outro jeito: com os mesmos números, não regrava (evita ficar sincronizando à toa)
+      if (numeros(c.motivo) !== numeros(novo.motivo)) c.motivo = novo.motivo;
       c.origem = novo.origem;
       if (c.prioridadeAuto !== false) c.prioridade = novo.prioridade;
       delete precisa[c.alimentoId];
@@ -358,7 +371,7 @@
     gastoPorCategoria, gastoPorMercado, gastoPorProduto, serieMensal, historicoPrecos, frequenciaCompras, estimarPreco,
     itemEstoque, estoqueDoAlimento, quantidadeEm, abaixoDoMinimo, estoqueBaixo, vencendo, valorDoEstoque, movimentarEstoque,
     aoMudarStatusCompra, aoMudarStatusRefeicao,
-    necessidades, quantidadeDeCompra, adicionarNecessidade, sincronizarAutomaticos, motivoTexto,
+    necessidades, quantidadeDeCompra, adicionarNecessidade, sincronizarAutomaticos, deixarFora, motivoTexto, motivoLimpo,
     resumo
   };
 })(window);

@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------
  * Relatórios por período (diário, semanal, mensal, trimestral) e as
  * exportações: CSV, Excel (.xlsx gerado aqui mesmo, sem biblioteca e sem
- * internet) e PDF (pela impressão do navegador → "Salvar como PDF").
+ * internet) e PDF (pdf.js).
  *
  * Os números do relatório são os mesmos do resto do sistema: médias de
  * nutrição só consideram dias com refeições realizadas; gastos são o
@@ -50,6 +50,13 @@
     return { inicio: base, fim: ult, delta: base === ult ? null : ult.valor - base.valor, media: N.media(dentro, (p) => p.valor), registros: dentro.length };
   }
 
+  // quanto dos hábitos previstos foi cumprido (hoje só conta o que já foi feito)
+  function taxaHabitos(d, ini, fim) {
+    const BE = global.BemEstar, hj = N.hoje(0);
+    let prev = 0, ok = 0;
+    N.intervalo(ini, fim > hj ? hj : fim).forEach((dia) => BE.habitosDoDia(d, dia).forEach((h) => { const f = BE.cumpridoNoDia(d, h, dia); if (dia === hj && !f) return; prev++; if (f) ok++; }));
+    return { previstos: prev, cumpridos: ok, pct: prev ? (ok / prev) * 100 : null };
+  }
   function gerar(d, tipo, ancora) {
     const p = periodo(tipo, ancora);
     const hj = N.hoje(0);
@@ -80,6 +87,14 @@
         treino: ts.map((t) => t.nome + " (" + t.status.toLowerCase() + ")").join(", "), peso: pe ? Number(pe.peso) : null,
         gasto: C.gastoNoPeriodo(d, dia, dia) };
     });
+    // saúde e bem-estar do período
+    const BE = global.BemEstar, SD = global.Saude;
+    const bem = (ini, fim) => ({ sono: BE.media(d, "sono", ini, fim), humor: BE.media(d, "humor", ini, fim), energia: BE.media(d, "energia", ini, fim), passos: BE.media(d, "passos", ini, fim), adesao: BE.adesao(d, ini, fim), habitos: taxaHabitos(d, ini, fim) });
+    r.bem = bem(p.ini, p.fim);
+    const pr = SD.sinaisDe(d, "pressao", p.ini, p.fim), gl = SD.sinaisDe(d, "glicemia", p.ini, p.fim);
+    r.pressao = pr.length ? { s: N.media(pr, (x) => x.valor), d: N.media(pr, (x) => x.valor2), n: pr.length, max: pr.slice().sort((a, b) => b.valor - a.valor)[0] } : null;
+    r.glicemia = gl.length ? { media: N.media(gl, (x) => x.valor), n: gl.length, min: Math.min.apply(null, gl.map((x) => x.valor)), max: Math.max.apply(null, gl.map((x) => x.valor)) } : null;
+    r.sintomas = {}; d.bemEstar.filter((x) => N.entre(x.data, p.ini, p.fim)).forEach((x) => (x.sintomas || []).forEach((s) => { r.sintomas[s] = (r.sintomas[s] || 0) + 1; }));
     // comparação com o período anterior
     const ant = periodo(tipo, deslocar(tipo, p.ini, -1));
     r.anterior = {
@@ -87,7 +102,9 @@
       gastos: C.gastoNoPeriodo(d, ant.ini, ant.fim),
       realizados: F.estatisticas(d, ant.ini, ant.fim).realizados,
       kcal: AL.mediaNutriente(d, "kcal", ant.ini, ant.fim).media,
-      pesoMedio: (inicioFimSerie(d, "peso", ant.ini, ant.fim) || {}).media || null
+      pesoMedio: (inicioFimSerie(d, "peso", ant.ini, ant.fim) || {}).media || null,
+      proteina: AL.mediaNutriente(d, "proteina", ant.ini, ant.fim).media, agua: AL.mediaNutriente(d, "agua", ant.ini, ant.fim).media,
+      bem: bem(ant.ini, ant.fim)
     };
     return r;
   }
@@ -101,7 +118,7 @@
     const L = [["Relatório " + TIPOS[r.periodo.tipo].toLowerCase(), r.periodo.rotulo], ["Período", dataBR(r.periodo.ini) + " a " + dataBR(r.periodo.fim)], []];
     L.push(["Indicador", "Valor", "Observação"]);
     L.push(["Peso médio (kg)", nz(r.peso && r.peso.media), r.peso ? r.peso.registros + " pesagens" : "sem pesagens"]);
-    L.push(["Variação de peso (kg)", nz(r.peso && r.peso.delta), r.peso && r.peso.delta != null ? dataBR(r.peso.inicio.data) + " → " + dataBR(r.peso.fim.data) : ""]);
+    L.push(["Variação de peso (kg)", nz(r.peso && r.peso.delta), r.peso && r.peso.delta != null ? dataBR(r.peso.inicio.data) + " a " + dataBR(r.peso.fim.data) : ""]);
     L.push(["Massa muscular (kg)", nz(r.massa && r.massa.fim.valor), r.massa && r.massa.delta != null ? varTxt(r.massa.delta) : ""]);
     L.push(["Gordura corporal (%)", nz(r.gordura && r.gordura.fim.valor), r.gordura && r.gordura.delta != null ? varTxt(r.gordura.delta) : ""]);
     L.push(["Treinos realizados", r.treinos.realizados, ""]);
@@ -113,6 +130,12 @@
     L.push(["Carboidratos médios (g/dia)", nz(r.nutricao.carbo.media, 0), ""]);
     L.push(["Gorduras médias (g/dia)", nz(r.nutricao.gordura.media, 0), ""]);
     L.push(["Água média (ml/dia)", nz(r.nutricao.agua.media, 0), r.nutricao.agua.dias + " dias com registro"]);
+    if (r.pressao) L.push(["Pressão média (mmHg)", Math.round(r.pressao.s) + "/" + Math.round(r.pressao.d), r.pressao.n + " medidas"]);
+    if (r.glicemia) L.push(["Glicemia média (mg/dL)", nz(r.glicemia.media, 0), r.glicemia.n + " medidas"]);
+    if (r.bem.sono.media != null) L.push(["Sono médio (h)", nz(r.bem.sono.media), r.bem.sono.dias + " noites"]);
+    if (r.bem.humor.media != null) L.push(["Humor médio (1 a 5)", nz(r.bem.humor.media), r.bem.humor.dias + " dias"]);
+    if (r.bem.adesao.pct != null) L.push(["Doses de remédio tomadas (%)", nz(r.bem.adesao.pct, 0), r.bem.adesao.tomadas + " de " + r.bem.adesao.previstas]);
+    if (r.bem.habitos.pct != null) L.push(["Hábitos cumpridos (%)", nz(r.bem.habitos.pct, 0), r.bem.habitos.cumpridos + " de " + r.bem.habitos.previstos]);
     L.push(["Gastos com alimentação (R$)", nz(r.gastos, 2), r.comprados.length + " itens comprados"]);
     L.push(["Economia vs estimado (R$)", nz(r.economia, 2), ""]);
     r.medidas.forEach((m) => L.push([m.metrica.rotulo + " (" + m.metrica.un + ")", nz(m.fim.valor), m.delta != null ? varTxt(m.delta) : ""]));
@@ -223,7 +246,7 @@
     const nomes = { usuarios: "Perfil", alimentos: "Alimentos", refeicoes: "Refeições", refeicaoItens: "Itens das refeições", favoritas: "Favoritas", agua: "Água",
       compras: "Compras", estoque: "Estoque", fichas: "Fichas", exercicios: "Exercícios das fichas", treinos: "Treinos", series: "Séries", planoSemanal: "Plano semanal",
       pesagens: "Pesagens", medidas: "Medidas", metas: "Metas", bemEstar: "Check-ins", habitos: "Hábitos", habitoRegistros: "Marcações de hábitos",
-      remedios: "Remédios", doses: "Doses", jejuns: "Jejuns" };
+      remedios: "Remédios", doses: "Doses", jejuns: "Jejuns", sinais: "Pressão e sinais", consultas: "Consultas", exames: "Exames", vacinas: "Vacinas", produtos: "Produtos e marcas" };
     Object.keys(nomes).forEach((k) => {
       const lista = d[k] || [];
       const cols = [];

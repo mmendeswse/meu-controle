@@ -112,7 +112,7 @@
   // GitHub
   // ---------------------------------------------------------------------
   function erroGH(status, j) {
-    const msg = status === 401 ? "A chave do GitHub venceu ou foi apagada. Atualize a chave em Ajustes → Sincronização."
+    const msg = status === 401 ? "A chave do GitHub venceu ou foi apagada. Atualize a chave em Ajustes, Sincronização."
       : status === 403 ? ((j && /rate limit/i.test(j.message || "")) ? "O GitHub pediu uma pausa (muitos pedidos). Tento de novo daqui a pouco." : "A chave do GitHub não tem permissão para gravar neste repositório (precisa de Contents: Read and write).")
       : status === 404 ? "Não encontrei o repositório. Confira o nome e se a chave tem acesso a ele."
       : "O GitHub respondeu com erro " + status + ".";
@@ -127,7 +127,7 @@
       const exp = r.headers.get("github-authentication-token-expiration");
       if (exp) { const st = ler(); if (st.t === s.t && st.expira !== exp) { st.expira = exp; gravar(st); } }
       return (accept && accept.indexOf("raw") !== -1 ? r.text() : r.json().catch(() => null)).then((j) => ({ status: r.status, j }));
-    }).catch((e) => { throw Object.assign(new Error(navigator.onLine ? "Não consegui falar com o GitHub." : "Sem internet — sincronizo quando a conexão voltar."), { tipo: "rede", causa: e }); });
+    }).catch((e) => { throw Object.assign(new Error(navigator.onLine ? "Não consegui falar com o GitHub." : "Sem internet. Sincronizo quando a conexão voltar."), { tipo: "rede", causa: e }); });
   }
   const caminhoArquivo = (s) => `/repos/${encodeURIComponent(s.o)}/${encodeURIComponent(s.r)}/contents/contas/${encodeURIComponent(s.c)}.json`;
   function lerArquivo(s) {
@@ -213,6 +213,13 @@
     return l; // mesmo campo mudou nos dois: vale o deste aparelho
   }
 
+  // aparelho que já tinha registros entrando numa conta: os registros se somam, e o perfil,
+  // a aparência e os ajustes que valem são os da conta (não os de fábrica do aparelho novo)
+  function somarNaConta(local, conta) {
+    const d = juntar(undefined, conta, local);
+    if (Array.isArray(conta.usuarios) && conta.usuarios.length) d.usuarios = conta.usuarios;
+    return d;
+  }
   // dois aparelhos que começaram separados têm perfis com ids diferentes: fica o da conta
   function umPerfil(d) { if (d && Array.isArray(d.usuarios) && d.usuarios.length > 1) d.usuarios = [d.usuarios[0]]; return d; }
   // o que vai para a nuvem (sem o que é só deste aparelho)
@@ -242,7 +249,7 @@
     const ua = navigator.userAgent;
     const so = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Celular Android" : "Tablet Android") : /Windows/.test(ua) ? "PC Windows" : /Mac/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Computador Linux" : "Aparelho";
     const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
-    return so + (nav && !/iPhone|iPad/.test(so) ? " · " + nav : "");
+    return so + (nav && !/iPhone|iPad/.test(so) ? ", " + nav : "");
   }
   function registro(s) { return { nome: s.nome || nomePadrao(), visto: new Date().toISOString(), versao: App().VERSAO_APP }; }
 
@@ -273,7 +280,7 @@
     let s = ler();
     const fim = (estado, msg) => {
       st.rodando = false; st.estado = estado; st.msg = msg || "";
-      s = ler(); s.erro = estado === "erro" ? msg : null; if (estado === "ok") s.ultimo = new Date().toISOString(); gravar(s);
+      s = ler(); s.erro = estado === "erro" ? msg : null; if (estado === "ok") { s.ultimo = new Date().toISOString(); delete s.entrando; } gravar(s);
       avisar();
       if (st.denovo) { st.denovo = false; agendar(1200); }
     };
@@ -295,6 +302,7 @@
       let junto;
       if (!nuvem) junto = local;
       else if (base && remoto && base.sha === remoto.sha) junto = local; // a nuvem não mudou desde a última vez
+      else if (!base && s.entrando) junto = umPerfil(somarNaConta(local, nuvem.dados));
       else junto = umPerfil(juntar(base ? base.dados : undefined, local, nuvem.dados));
       if (!igual(junto, local)) aplicar(junto);
       const meu = aparelhos[eu];
@@ -377,6 +385,7 @@
         // aparelho novo (sem registros): fica com tudo da conta, inclusive nome, avatar e ajustes
         const vazio = !(global.Backup && global.Backup.temDados(App().dados()));
         if (modo === "conta" || vazio || App().dados().demo) { aplicar(nuvem.dados); return gravarBase({ sha: remoto.sha, dados: nuvem.dados }); }
+        gravar(Object.assign(ler(), { entrando: true }));
         return gravarBase(null); // sem base: junta tudo (nada se perde)
       });
     }).then(() => sincronizar({ agora: true, forcarEnvio: true })).then(() => {
@@ -475,12 +484,12 @@
   function statusHTML(s) {
     const venc = diasParaVencer(s);
     const linhas = [];
-    if (st.estado === "sincronizando") linhas.push(`<div class="sy-status"><span class="sy-gira">🔄</span><div><b>Sincronizando…</b></div></div>`);
-    else if (st.estado === "erro" || s.erro) linhas.push(`<div class="sy-status erro"><span>⚠️</span><div><b>Não sincronizou</b><small>${esc(st.msg || s.erro)}</small></div></div>`);
-    else if (st.estado === "demo") linhas.push(`<div class="sy-status"><span>👀</span><div><b>Pausada: dados de exemplo</b><small>Os dados de exemplo não vão para a sua conta. Apague o exemplo para voltar a sincronizar.</small></div></div>`);
-    else if (st.estado === "offline") linhas.push(`<div class="sy-status"><span>📴</span><div><b>Sem internet</b><small>As alterações ficam guardadas e sobem quando a conexão voltar.</small></div></div>`);
-    else linhas.push(`<div class="sy-status ok"><span>✅</span><div><b>Sincronizado</b><small>Última vez: ${quando(s.ultimo)} · repositório ${esc(s.o + "/" + s.r)}</small></div></div>`);
-    if (venc != null && venc <= 30) linhas.push(`<div class="sy-status erro"><span>⏳</span><div><b>A chave do GitHub ${venc < 0 ? "venceu" : venc === 0 ? "vence hoje" : `vence em ${venc} ${venc === 1 ? "dia" : "dias"}`}</b><small>Crie uma chave nova no GitHub e toque em “Atualizar chave do GitHub”. Os outros aparelhos recebem sozinhos.</small></div></div>`);
+    if (st.estado === "sincronizando") linhas.push(`<div class="sy-status"><span class="sy-gira">${UI.svg("sync")}</span><div><b>Sincronizando…</b></div></div>`);
+    else if (st.estado === "erro" || s.erro) linhas.push(`<div class="sy-status erro"><span>${UI.svg("alerta")}</span><div><b>Não sincronizou</b><small>${esc(st.msg || s.erro)}</small></div></div>`);
+    else if (st.estado === "demo") linhas.push(`<div class="sy-status"><span>${UI.svg("info")}</span><div><b>Pausada: dados de exemplo</b><small>Os dados de exemplo não vão para a sua conta. Apague o exemplo para voltar a sincronizar.</small></div></div>`);
+    else if (st.estado === "offline") linhas.push(`<div class="sy-status"><span>${UI.svg("aviso")}</span><div><b>Sem internet</b><small>As alterações ficam guardadas e sobem quando a conexão voltar.</small></div></div>`);
+    else linhas.push(`<div class="sy-status ok"><span>${UI.svg("ok")}</span><div><b>Sincronizado</b><small>Última vez: ${quando(s.ultimo)}. Repositório ${esc(s.o + "/" + s.r)}.</small></div></div>`);
+    if (venc != null && venc <= 30) linhas.push(`<div class="sy-status erro"><span>${UI.svg("relogio")}</span><div><b>A chave do GitHub ${venc < 0 ? "venceu" : venc === 0 ? "vence hoje" : `vence em ${venc} ${venc === 1 ? "dia" : "dias"}`}</b><small>Crie uma chave nova no GitHub e toque em “Atualizar chave do GitHub”. Os outros aparelhos recebem sozinhos.</small></div></div>`);
     return linhas.join("");
   }
   function aparelhosHTML(s) {
@@ -488,7 +497,7 @@
     if (!lista) return `<p class="ajuda">Carregando a lista de aparelhos…</p>`;
     const eu = idAparelho();
     lista.sort((a, b) => (a.id === eu ? -1 : b.id === eu ? 1 : (b.visto || "").localeCompare(a.visto || "")));
-    return `<div class="sy-aparelhos">${lista.map((x) => `<div class="sy-ap"><span class="sy-ap-ic">${/iPhone|Celular|Android/.test(x.nome) ? "📱" : /iPad|Tablet/.test(x.nome) ? "📲" : "💻"}</span>
+    return `<div class="sy-aparelhos">${lista.map((x) => `<div class="sy-ap"><span class="sy-ap-ic">${UI.svg(/iPhone|Celular|Android|iPad|Tablet/.test(x.nome) ? "celular" : "computador")}</span>
       <div><b>${esc(x.nome || "Aparelho")}${x.id === eu ? ` <em>este aparelho</em>` : ""}</b><small>visto ${quando(x.visto)}</small></div>
       ${x.id === eu ? `<button class="btn pequeno" data-acao="sync-renomear">Renomear</button>` : `<button class="btn pequeno perigo" data-acao="sync-remover" data-id="${esc(x.id)}">Remover</button>`}</div>`).join("")}</div>`;
   }
@@ -497,12 +506,12 @@
     const corpo = on ? `${statusHTML(s)}
         <span class="ap-rot">Aparelhos conectados</span>
         <div id="syAparelhos">${aparelhosHTML(s)}</div>
-        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="sync-agora">🔄 Sincronizar agora</button><button class="btn pequeno" data-acao="sync-codigo">➕ Adicionar aparelho</button>
-          <a class="btn pequeno" href="https://github.com/${esc(s.o)}/${esc(s.r)}/commits" target="_blank" rel="noopener">🕘 Histórico no GitHub</a></div>
+        <div class="botoes-linha"><button class="btn pequeno primario" data-acao="sync-agora">${UI.svg("sync")}Sincronizar agora</button><button class="btn pequeno" data-acao="sync-codigo">${UI.svg("mais")}Adicionar aparelho</button>
+          <a class="btn pequeno" href="https://github.com/${esc(s.o)}/${esc(s.r)}/commits" target="_blank" rel="noopener">Histórico no GitHub</a></div>
         <details class="sy-mais"><summary>Mais opções</summary>
-          <div class="botoes-linha"><button class="btn pequeno" data-acao="sync-token">🔑 Atualizar chave do GitHub</button><button class="btn pequeno" data-acao="sync-trocar">♻️ Trocar código (aparelho perdido)</button><button class="btn pequeno perigo" data-acao="sync-sair">Desconectar este aparelho</button></div>
+          <div class="botoes-linha"><button class="btn pequeno" data-acao="sync-token">Atualizar chave do GitHub</button><button class="btn pequeno" data-acao="sync-trocar">Trocar código (aparelho perdido)</button><button class="btn pequeno perigo" data-acao="sync-sair">Desconectar este aparelho</button></div>
         </details>`
-      : `<div class="sy-status"><span>🔄</span><div><b>Use o app no celular e no computador com os mesmos dados</b><small>Os dados ficam num repositório privado do seu GitHub, criptografados com um código que só os seus aparelhos têm. Cada sincronização fica salva no histórico, como um backup.</small></div></div>
+      : `<div class="sy-status"><span>${UI.svg("sync")}</span><div><b>Use o app no celular e no computador com os mesmos dados</b><small>Os dados ficam num repositório privado do seu GitHub, criptografados com um código que só os seus aparelhos têm. Cada sincronização fica salva no histórico, como um backup.</small></div></div>
         <div class="botoes-linha"><button class="btn primario" data-acao="sync-criar">Criar conta de sincronização</button><button class="btn" data-acao="sync-entrar">Entrar com código</button></div>`;
     return UI.card({ titulo: "Sincronização", sub: on ? "entre os seus aparelhos, pelo GitHub" : "celular, tablet e computador juntos", id: "sec-sync", corpo: `<div class="pad">${corpo}
       <p class="ajuda">O código da conta funciona como uma senha: guarde só para você. Cada pessoa da família usa o próprio código.</p></div>` });
@@ -513,14 +522,16 @@
     const tmp = document.createElement("div"); tmp.innerHTML = cartaoAjustes();
     c.replaceWith(tmp.firstElementChild);
   }
+  // sincronizou há pouco e sem erro: a conta já é uma cópia fora deste aparelho
+  function emDia() { const s = ler(); return conectado() && !s.erro && !!s.ultimo && Date.now() - new Date(s.ultimo).getTime() < 7 * 864e5; }
   // pontinho no avatar do topo: sincronizando / erro
   function atualizarSelo() {
     document.documentElement.dataset.sync = !conectado() ? "" : st.estado === "erro" ? "erro" : st.estado === "sincronizando" ? "rodando" : "";
   }
 
   const INSTRUCOES = `<ol class="sy-passos">
-    <li>No GitHub, crie um repositório <b>privado</b> chamado <code>meu-controle-dados</code> — <a href="https://github.com/new?name=meu-controle-dados&visibility=private" target="_blank" rel="noopener">abrir</a>.</li>
-    <li>Crie uma chave de acesso (<em>fine-grained token</em>) — <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">abrir</a>: dê um nome, escolha a maior validade, em <b>Repository access</b> marque <b>Only select repositories</b> → <code>meu-controle-dados</code>, e em <b>Permissions → Contents</b> escolha <b>Read and write</b>. Clique em <b>Generate token</b>.</li>
+    <li>No GitHub, crie um repositório <b>privado</b> chamado <code>meu-controle-dados</code> (<a href="https://github.com/new?name=meu-controle-dados&visibility=private" target="_blank" rel="noopener">abrir o GitHub</a>).</li>
+    <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crie uma chave de acesso</a> (<em>fine-grained token</em>): dê um nome e escolha a maior validade. Em <b>Repository access</b>, marque <b>Only select repositories</b> e escolha <code>meu-controle-dados</code>. Em <b>Permissions</b>, abra <b>Contents</b> e escolha <b>Read and write</b>. Clique em <b>Generate token</b>.</li>
     <li>Copie a chave (começa com <code>github_pat_</code>) e cole aqui. Ela fica só nos seus aparelhos.</li></ol>`;
   function abrirCriar() {
     const m = UI.abrirModal(`<h3>Criar conta de sincronização</h3>${INSTRUCOES}
@@ -532,11 +543,11 @@
     m.querySelector("#sy_ok").addEventListener("click", () => {
       const b = m.querySelector("#sy_ok"), err = m.querySelector(".sy-erro");
       const token = m.querySelector("#sy_token").value.trim();
-      if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) { err.textContent = "Cole a chave inteira — ela começa com github_pat_."; return; }
+      if (!/^(github_pat_|ghp_)[A-Za-z0-9_]+$/.test(token)) { err.textContent = "Cole a chave inteira. Ela começa com github_pat_."; return; }
       b.disabled = true; b.textContent = "Conferindo…"; err.textContent = "";
       criarConta(token, m.querySelector("#sy_repo").value, m.querySelector("#sy_nome").value.trim()).then((acc) => {
         UI.fecharModal();
-        UI.aposVoltar(() => mostrarCodigo(true, acc.privado ? "" : "⚠️ Atenção: o repositório é PÚBLICO. Os dados estão criptografados, mas o ideal é deixá-lo privado (Settings → Change visibility)."));
+        UI.aposVoltar(() => mostrarCodigo(true, acc.privado ? "" : "O repositório está público. Os dados vão criptografados, mas o ideal é deixá-lo privado, em Settings, Change visibility, no GitHub."));
       }).catch((e) => { b.disabled = false; b.textContent = "Criar conta"; err.textContent = e.message; });
     });
   }
@@ -546,15 +557,15 @@
       if (!ok) return;
       const s = ler(), codigo = codigoDe(s), link = linkDe(s);
       const abrir = () => {
-        const m = UI.abrirModal(`<h3>${recemCriado ? "Conta criada! 🎉" : "Adicionar um aparelho"}</h3>
+        const m = UI.abrirModal(`<h3>${recemCriado ? "Conta criada" : "Adicionar um aparelho"}</h3>
         ${aviso ? `<p class="sy-aviso">${esc(aviso)}</p>` : ""}
-        <p class="ajuda" style="margin-top:0">No outro aparelho, abra o Meu Controle → <b>Ajustes → Sincronização → Entrar com código</b> e leia este QR code (ou cole o código).</p>
+        <p class="ajuda">No outro aparelho, abra Ajustes, <b>Sincronização</b>, toque em <b>Entrar com código</b> e leia este QR code, ou cole o código.</p>
         <div class="sy-qr" id="syQR"><span class="ajuda">Gerando QR code…</span></div>
         <div class="campo"><label for="sy_cod">Código da conta</label><textarea id="sy_cod" rows="3" readonly spellcheck="false">${esc(codigo)}</textarea></div>
         <div class="botoes-linha"><button class="btn pequeno primario" id="sy_copiar">Copiar código</button>${navigator.share ? `<button class="btn pequeno" id="sy_comp">Enviar para mim</button>` : ""}</div>
-        <p class="ajuda">🔐 Quem tiver este código vê e altera os seus dados. Mande só para você mesmo (por exemplo, numa conversa com você no WhatsApp) e apague depois.</p>
+        <p class="ajuda"><b>Quem tiver este código vê e altera os seus dados.</b> Mande só para você mesmo (por exemplo, numa conversa com você no WhatsApp) e apague depois.</p>
         <div class="modal-acoes"><button class="btn primario" data-acao="fechar-modal">Pronto</button></div>`, { largo: true, semFoco: true });
-        qrSVG(link).then((svg) => { const q = m.querySelector("#syQR"); if (q) q.innerHTML = svg; }).catch(() => { const q = m.querySelector("#syQR"); if (q) q.innerHTML = `<span class="ajuda">Não consegui gerar o QR code — use o código abaixo.</span>`; });
+        qrSVG(link).then((svg) => { const q = m.querySelector("#syQR"); if (q) q.innerHTML = svg; }).catch(() => { const q = m.querySelector("#syQR"); if (q) q.innerHTML = `<span class="ajuda">Não consegui gerar o QR code. Use o código abaixo.</span>`; });
         m.querySelector("#sy_copiar").addEventListener("click", () => {
           const t = m.querySelector("#sy_cod");
           (navigator.clipboard ? navigator.clipboard.writeText(codigo) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); }).then(() => UI.toast("Código copiado."));
@@ -568,13 +579,13 @@
   function abrirEntrar(codigoInicial) {
     const temDados = global.Backup && global.Backup.temDados(App().dados());
     const m = UI.abrirModal(`<h3>Entrar com código</h3>
-      <p class="ajuda" style="margin-top:0">No aparelho que já sincroniza: <b>Ajustes → Sincronização → Adicionar aparelho</b>. Leia o QR code com a câmera ou cole o código.</p>
+      <p class="ajuda">No aparelho que já sincroniza, abra Ajustes, <b>Sincronização</b>, <b>Adicionar aparelho</b>. Aqui, leia o QR code com a câmera ou cole o código.</p>
       <div class="sy-camera" hidden><video muted playsinline></video><span class="sy-mira"></span></div>
-      <div class="botoes-linha"><button class="btn" id="sy_ler">📷 Ler QR code</button></div>
+      <div class="botoes-linha"><button class="btn" id="sy_ler">${UI.svg("camera")}Ler QR code</button></div>
       <div class="campo"><label for="sy_cod">Código da conta</label><textarea id="sy_cod" rows="3" spellcheck="false" autocomplete="off" placeholder="MC1.…">${esc(codigoInicial || "")}</textarea></div>
       <div class="campo"><label for="sy_nome">Nome deste aparelho</label><input id="sy_nome" value="${esc(ler().nome || nomePadrao())}" maxlength="40"></div>
       ${temDados ? `<span class="ap-rot">Este aparelho já tem registros</span>
-        <div class="sy-modos"><label><input type="radio" name="sy_modo" value="juntar" checked><span><b>Juntar</b><small>Fica tudo: os registros deste aparelho e os da conta.</small></span></label>
+        <div class="sy-modos"><label><input type="radio" name="sy_modo" value="juntar" checked><span><b>Juntar</b><small>Soma os registros daqui com os da conta. Nome, aparência e ajustes ficam os da conta.</small></span></label>
         <label><input type="radio" name="sy_modo" value="conta"><span><b>Usar só os da conta</b><small>Os registros deste aparelho são substituídos (fica uma cópia de segurança).</small></span></label></div>` : ""}
       <p class="sy-erro" role="alert"></p>
       <div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Cancelar</button><button class="btn primario" id="sy_ok">Entrar</button></div>`, { largo: true, semFoco: !!codigoInicial, aoFechar: pararLeitor });
@@ -634,17 +645,17 @@
       const eu = idAparelho();
       return alterarNuvem((n) => { if (n.aparelhos) delete n.aparelhos[eu]; }).catch(() => {}).then(() => limparLocal()).then(() => { App().renderizar(); UI.toast("Este aparelho não sincroniza mais."); });
     }),
-    "sync-token": () => pedirTexto("Atualizar chave do GitHub", `<p class="ajuda" style="margin-top:0">Crie uma chave nova (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">abrir</a>) com acesso ao repositório <code>${esc(ler().r)}</code> e <b>Contents: Read and write</b>. Os outros aparelhos recebem a chave nova sozinhos na próxima sincronização — desde que a antiga ainda não tenha vencido.</p>
+    "sync-token": () => pedirTexto("Atualizar chave do GitHub", `<p class="ajuda">Crie uma chave nova (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">abrir</a>) com acesso ao repositório <code>${esc(ler().r)}</code> e <b>Contents: Read and write</b>. Os outros aparelhos recebem a chave nova sozinhos na próxima sincronização, se a antiga ainda não tiver vencido.</p>
       <div class="campo"><label for="sy_token">Chave nova</label><input id="sy_token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div>`, "Atualizar", (m) => {
       const t = m.querySelector("#sy_token").value.trim();
-      if (!/^(github_pat_|ghp_)/.test(t)) throw new Error("Cole a chave inteira — ela começa com github_pat_.");
+      if (!/^(github_pat_|ghp_)/.test(t)) throw new Error("Cole a chave inteira. Ela começa com github_pat_.");
       return atualizarToken(t).then(() => { if (st.estado === "erro") throw new Error(st.msg); UI.toast("Chave atualizada."); });
     }),
     "sync-trocar": () => {
       const pin = global.Trava ? global.Trava.pedirPin("Para trocar o código da conta.") : Promise.resolve(true);
       pin.then((ok) => {
         if (!ok) return;
-        UI.aposVoltar(() => pedirTexto("Trocar código", `<p>Cria um código novo e encerra o antigo. <b>Todos os outros aparelhos</b> param de sincronizar e precisam ler o código novo — use quando um aparelho for perdido ou roubado.</p>
+        UI.aposVoltar(() => pedirTexto("Trocar código", `<p>Cria um código novo e encerra o antigo. <b>Todos os outros aparelhos</b> param de sincronizar e precisam ler o código novo. Use quando um aparelho for perdido ou roubado.</p>
           <p class="ajuda">Para garantir, apague também a chave antiga no GitHub (<a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">abrir</a>), crie outra e cole abaixo. Sem chave nova, o aparelho perdido ainda conseguiria apagar o arquivo, embora não consiga mais ler os dados.</p>
           <div class="campo"><label for="sy_token">Chave nova do GitHub (recomendado)</label><input id="sy_token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… (opcional)"></div>`, "Trocar código", (m) => {
           const t = m.querySelector("#sy_token").value.trim();
@@ -703,5 +714,5 @@
     tentar(0);
   });
 
-  global.Sync = { conectado, sincronizar, cartaoAjustes, codigoDe, lerCodigo, juntar, cifrar, decifrar, estado: st, ler, criarConta, entrar, trocarCodigo, abrirEntrar };
+  global.Sync = { conectado, emDia, sincronizar, cartaoAjustes, codigoDe, lerCodigo, juntar, cifrar, decifrar, estado: st, ler, criarConta, entrar, trocarCodigo, abrirEntrar };
 })(window);
