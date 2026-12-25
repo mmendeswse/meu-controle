@@ -81,6 +81,17 @@
         { alvo: "card:O que influencia", titulo: "O que influencia", texto: "Depois de algumas semanas, o app compara sono e energia, treino e humor, água e disposição.", opcional: true }
       ]
     },
+    relogio: {
+      area: "relogio", nome: "Relógio", ic: "pulseira",
+      intro: "O que a pulseira ou o relógio mediu, junto com o que você anota.",
+      passos: [
+        { alvo: ".nav-data", titulo: "O dia", texto: "As setas levam a outros dias. Toque na data para escolher uma.", opcional: true },
+        { alvo: ".rel-num", titulo: "Os números", texto: "Passos, distância, batimentos e oxigênio daquele dia. O anel enche até a sua meta de passos.", opcional: true },
+        { alvo: "card:Noite", titulo: "A noite", texto: "A hora de dormir e de acordar e quanto durou cada fase. Se você anotou o sono, vale o que você escreveu.", opcional: true },
+        { alvo: "card:Atividades", titulo: "Atividades", texto: "Caminhadas, corridas e treinos que o relógio percebeu. <b>Contar como treino</b> leva para a tela Treino.", opcional: true },
+        { alvo: ["#sec-relogio", ".rel-op"], titulo: "A conexão", texto: "Aqui você busca os dados, escolhe o que trazer e vê o passo a passo do Samsung Health." }
+      ]
+    },
     compras: {
       area: "compras", nome: "Compras", ic: "compras",
       intro: "A lista do mês, o que tem em casa e quanto você gasta com comida.",
@@ -544,8 +555,9 @@
   // "O que há de novo": aparece uma vez depois de uma atualização
   // ---------------------------------------------------------------------
   const NOVIDADES = {
-    versao: "5.0",
+    versao: "5.1",
     itens: [
+      ["pulseira", "Relógio e pulseira", "Passos, sono, batimentos e atividades do Samsung Health entram no app. Comece em Ajustes, Relógio ou pulseira."],
       ["mais", "Registre escrevendo ou falando", "Toque no + e diga do seu jeito: “almocei a mesma coisa de ontem”, “pressão 12 por 8”, “esqueci o remédio”, “dormi das 23h às 7h”."],
       ["saude", "Nova tela Saúde", "Remédios, pressão, glicemia, consultas, exames, vacinas e ficha médica. E um resumo em PDF para levar ao médico."],
       ["dashboard", "O dia num arco", "A tela Hoje mostra a próxima coisa a fazer, com o botão que resolve."],

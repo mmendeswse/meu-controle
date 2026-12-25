@@ -223,8 +223,8 @@
       linha("peso", "c-corpo", "Peso", p ? UI.kg(p.peso) : "—", p ? "" : "sem pesagem neste dia", `data-acao="registrar-corpo" data-data="${data}"`);
     }
     if (usa("checkin")) {
-      const ck = BE.checkin(d, data), hs = ck ? BE.horasSono(ck) : null;
-      linha("sono", "c-bem", "Sono", hs != null ? BE.fmtHoras(hs) : "—", ck && ck.sonoQualidade ? BE.nivel("sonoQualidade", ck.sonoQualidade).r.toLowerCase() : "", `data-acao="checkin" data-data="${data}" data-foco="sono"`);
+      const ck = BE.diaCompleto(d, data), hs = ck ? BE.horasSono(ck) : null, rel = (ck && ck.relogio) || {};
+      linha("sono", "c-bem", "Sono", hs != null ? BE.fmtHoras(hs) : "—", rel.sono ? "medido pelo relógio" : ck && ck.sonoQualidade ? BE.nivel("sonoQualidade", ck.sonoQualidade).r.toLowerCase() : "", `data-acao="checkin" data-data="${data}" data-foco="sono"`);
       linha("humor", "c-bem", "Humor", ck && ck.humor != null ? esc(BE.nivel("humor", ck.humor).r) : "—",
         ck ? [ck.passos ? UI.numAuto(ck.passos, 0) + " passos" : "", ck.obs ? "“" + esc(String(ck.obs).slice(0, 60)) + "”" : ""].filter(Boolean).join(", ") : "sem check-in", `data-acao="checkin" data-data="${data}" data-foco="humor"`);
     }

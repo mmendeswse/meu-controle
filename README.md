@@ -5,6 +5,12 @@ pressão, glicemia, consultas, exames, vacinas, metas e compras. Funciona sem in
 ficam no aparelho e não há cadastro nem mensalidade. É feito com HTML, CSS e JavaScript puro,
 sem etapa de compilação.
 
+## O que mudou na versão 5.1
+
+- **Relógio ou pulseira** (`js/relogio*.js`, `js/paginas/relogio.js`): passos, sono com fases,
+  batimentos, oxigênio e atividades do Samsung Health, pela conta Google ou por arquivo. Completam o
+  que a pessoa não anotou, em todas as telas. Veja [Relógio e pulseira](#relógio-e-pulseira).
+
 ## O que mudou na versão 5.0
 
 - **Registrar por frase** (`js/entender.js`, `js/registrar.js`): no **+**, a pessoa escreve ou fala
@@ -65,9 +71,11 @@ Segurando o ícone do app aparecem os atalhos Registrar, Refeição, Peso e Comp
    semana, calendário e evolução de carga.
 5. **Saúde**: remédios, medidas, consultas, exames, vacinas e ficha médica.
 6. **Bem-estar**: sono, humor, energia, estresse, passos, hábitos, desafios e jejum.
-7. **Compras**: a lista do mês (falta comprar, já tenho, comprado), modo mercado, o que tem em casa e
+7. **Relógio**: o que a pulseira ou o relógio mediu no dia, gráficos, atividades e a conexão. Aparece
+   no menu quando a pessoa liga um relógio ou traz um arquivo.
+8. **Compras**: a lista do mês (falta comprar, já tenho, comprado), modo mercado, o que tem em casa e
    os gastos.
-8. **Metas e conquistas**, **Relatórios** (PDF, Excel, CSV) e **Ajustes**.
+9. **Metas e conquistas**, **Relatórios** (PDF, Excel, CSV) e **Ajustes**.
 
 As partes conversam entre si: a refeição planejada confere o estoque, o que falta entra na lista de
 compras, o que foi comprado volta para o estoque e o que foi comido sai dele. Quem exclui da lista um
@@ -149,6 +157,30 @@ Configuração (uma vez, por quem cuida do app): criar um ID do cliente OAuth
 e-mails da família como usuários de teste e colocar o ID em
 `CLIENT_ID_PADRAO` (js/agenda.js).
 
+## Relógio e pulseira
+
+Um app que roda no navegador não fala direto com o relógio nem abre o Samsung Health ou o Conexão
+Saúde do Android. Os dados chegam por dois caminhos, e dá para usar os dois:
+
+- **Pela conta Google** (`js/relogio-google.js`): relógio → Samsung Health → Conexão Saúde → app Google
+  Health → conta Google → Google Health API v4, só leitura. Na primeira vez traz 90 dias; depois, só os
+  últimos. Enquanto o acesso do Google vale (1 hora), busca sozinho ao abrir; depois, um toque renova.
+- **Por arquivo** (`js/relogio-arquivo.js`): os CSV de "Baixar dados pessoais" do Samsung Health, soltos,
+  numa pasta ou em .zip. Traz o histórico inteiro, com nota do sono e estresse. É lido no aparelho.
+
+O que muda de relógio para relógio é só o nome: qualquer um que mande dados para o Samsung Health ou para
+o Google Health serve.
+
+**Regras** (`js/relogio.js`): há um registro por dia em `relogio`, com o id feito da data, então dois
+aparelhos que buscam o mesmo dia não duplicam. O que a pessoa escreveu no check-in vale mais; o relógio só
+completa (`BemEstar.diaCompleto`), sem criar nem mudar check-in. Uma atividade vira treino com um toque, ou
+sozinha se a pessoa ligar a opção. O peso vem desligado e só entra em dias sem pesagem.
+
+Configuração (uma vez, por quem cuida do app), no mesmo projeto do Google Agenda: ativar a **Google Health
+API**, incluir em "Acesso a dados" os escopos `googlehealth.activity_and_fitness.readonly`,
+`googlehealth.sleep.readonly` e `googlehealth.health_metrics_and_measurements.readonly`, e cadastrar os
+e-mails da família como usuários de teste. Até 100 pessoas, não precisa da verificação do Google.
+
 ## Bloqueio com PIN
 
 Em Ajustes, **Segurança**, cada pessoa pode criar um PIN de 6 dígitos (e
@@ -195,7 +227,7 @@ js/ui.js            ícones, cartões, tabelas, janelas      js/graficos.js     
 js/cores.js         tons a partir da cor escolhida         js/paginas/          uma tela por arquivo
 ```
 
-As regras (`alimentacao`, `compras`, `fitness`, `bemestar`, `saude`, `metas`, `insights`, `relatorios`)
+As regras (`alimentacao`, `compras`, `fitness`, `bemestar`, `saude`, `relogio`, `metas`, `insights`, `relatorios`)
 não tocam na tela: recebem os dados e devolvem números. Cada página se registra com
 `App.registrarPagina(...)`; os botões usam `data-acao` e os campos, `data-mudar` ou `data-digitar`.
 
@@ -214,6 +246,7 @@ Uma chave no `localStorage` (`meuControle:v1`, campo `versao: 2`), com coleçõe
 | `fichas`, `exercicios`, `treinos`, `series`, `planoSemanal` | treino |
 | `pesagens`, `medidas`, `metas` | corpo e metas |
 | `bemEstar`, `habitos`, `habitoRegistros`, `jejuns` | bem-estar |
+| `relogio` | um registro por dia com o que o relógio mediu |
 | `remedios`, `doses`, `sinais`, `consultas`, `exames`, `vacinas`, `ficha` | saúde |
 
 Peso atual, IMC, calorias, gastos, sequências e progresso são sempre calculados, nunca gravados. Sem

@@ -42,6 +42,7 @@
     ["bemestar", "Sono e humor", "em Bem-estar", "sono humor energia estresse passos check-in checkin", "checkin", "humor"],
     ["bemestar/habitos", "Hábitos e desafios", "em Bem-estar", "habitos desafios rotina sequencia", "habitos", "habito"],
     ["bemestar/jejum", "Jejum", "em Bem-estar", "jejum intermitente cronometro 16:8", "jejum", "jejum"],
+    ["relogio", "Relógio ou pulseira", "", "relogio pulseira smartwatch smartband samsung health galaxy fit watch google health passos batimentos sono medido", null, "pulseira"],
     ["compras", "Lista de compras", "em Compras", "lista de compras mercado feira itens", "compras", "compras"],
     ["compras/estoque", "O que tem em casa", "em Compras", "estoque despensa geladeira minimo", "compras", "caixa"],
     ["compras/gastos", "Gastos com comida", "em Compras", "gastos dinheiro precos extrato por mes", "compras", "dinheiro"],

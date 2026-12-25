@@ -34,6 +34,7 @@
  *   exames          lab results        nome, data, valor, unidade, referência
  *   vacinas         vaccines           nome, dose, data, próxima
  *   ficha           medical id         tipo sanguíneo, alergias, condições, contatos (objeto único)
+ *   relogio         wearable days      um registro por dia com o que o relógio mediu (relogio.js)
  *   notificacoes    notifications      estado (lida) dos alertas gerados
  *   config          settings           preferências, alertas, integração
  *
@@ -103,11 +104,11 @@
   }
   // áreas do app que cada pessoa usa, abas do celular e a tela Hoje
   function areasPadrao() {
-    return { evolucao: true, alimentacao: true, academia: true, saude: true, remedios: true, sinais: true, prontuario: true, bemestar: true, checkin: true, habitos: true, jejum: true, compras: true, metas: true, relatorios: true };
+    return { evolucao: true, alimentacao: true, academia: true, saude: true, remedios: true, sinais: true, prontuario: true, bemestar: true, checkin: true, habitos: true, jejum: true, compras: true, metas: true, relatorios: true, relogio: false };
   }
   function hojePadrao() {
     return { cartoes: ["aneis", "seudia", "semana", "destaques", "insights", "progresso"], ocultos: [], arco: true, v: 5,
-      tiles: ["treinos", "peso", "sono", "pressao", "gasto", "estoque", "conquistas"], tilesOcultos: [], recolherFeitos: true };
+      tiles: ["treinos", "peso", "sono", "passos", "pressao", "gasto", "estoque", "conquistas"], tilesOcultos: [], recolherFeitos: true };
   }
   // navegação: tela que abre, ordem do menu, botão + e atalhos de teclado
   function navegacaoPadrao() {
@@ -148,7 +149,8 @@
       dicas: { ativo: true, ocultaEm: null, salto: 0 }, // "dica do dia" na tela Hoje
       descanso: { segundos: 60, auto: true, som: true }, // cronômetro de descanso no treino
       treino: { passoCarga: 2.5 }, // quanto os botões − e + mudam a carga
-      sinais: { diabetes: false }  // com diabetes, a glicemia usa as metas de tratamento
+      sinais: { diabetes: false }, // com diabetes, a glicemia usa as metas de tratamento
+      relogio: global.Relogio ? global.Relogio.cfgPadrao() : {} // o que trazer do relógio ou da pulseira
     };
   }
   function esquemaVazio() {
@@ -163,12 +165,13 @@
       metas: [], produtos: [],
       bemEstar: [], habitos: [], habitoRegistros: [], remedios: [], doses: [], jejuns: [],
       sinais: [], consultas: [], exames: [], vacinas: [], ficha: {},
+      relogio: [],
       notificacoes: [],
       config: configPadrao(),
       atualizadoEm: null
     };
   }
-  const COLECOES = ["alimentos", "refeicoes", "refeicaoItens", "favoritas", "agua", "compras", "estoque", "fichas", "exercicios", "treinos", "series", "planoSemanal", "pesagens", "medidas", "fotos", "produtos", "metas", "bemEstar", "habitos", "habitoRegistros", "remedios", "doses", "jejuns", "sinais", "consultas", "exames", "vacinas", "notificacoes"];
+  const COLECOES = ["alimentos", "refeicoes", "refeicaoItens", "favoritas", "agua", "compras", "estoque", "fichas", "exercicios", "treinos", "series", "planoSemanal", "pesagens", "medidas", "fotos", "produtos", "metas", "bemEstar", "habitos", "habitoRegistros", "remedios", "doses", "jejuns", "sinais", "consultas", "exames", "vacinas", "relogio", "notificacoes"];
 
   function perfil(d) { return d.usuarios[0]; }
 
@@ -306,6 +309,7 @@
     }
     if (!d.ficha || typeof d.ficha !== "object" || Array.isArray(d.ficha)) d.ficha = {};
     d.config.sinais = Object.assign({}, cfg.sinais, (d.config && d.config.sinais) || {});
+    if (global.Relogio) global.Relogio.cfg(d);
     if (!Array.isArray(d.config.abas) || !d.config.abas.length) d.config.abas = cfg.abas;
     d.config.navegacao = Object.assign({}, cfg.navegacao, (d.config && d.config.navegacao) || {});
     ["ordemMenu", "fabOrdem", "fabOcultos"].forEach((k) => { if (!Array.isArray(d.config.navegacao[k])) d.config.navegacao[k] = []; });
@@ -428,7 +432,8 @@
     remedios: { rotulo: "Remédios e doses", colecoes: ["remedios", "doses"], ajuda: "Os remédios e suplementos cadastrados e o histórico de doses." },
     jejuns: { rotulo: "Jejuns", colecoes: ["jejuns"], ajuda: "O histórico de jejuns." },
     sinais: { rotulo: "Pressão, glicemia e sinais", colecoes: ["sinais"], ajuda: "Todas as medições de pressão, glicemia, batimentos, temperatura e oxigênio." },
-    prontuario: { rotulo: "Consultas, exames e vacinas", colecoes: ["consultas", "exames", "vacinas"], ajuda: "As consultas, os resultados de exames e as vacinas. A ficha médica continua." }
+    prontuario: { rotulo: "Consultas, exames e vacinas", colecoes: ["consultas", "exames", "vacinas"], ajuda: "As consultas, os resultados de exames e as vacinas. A ficha médica continua." },
+    relogio: { rotulo: "Dados do relógio", colecoes: ["relogio"], ajuda: "Passos, sono, batimentos e atividades que vieram do relógio ou da pulseira. O que você anotou continua." }
   };
   function apagarGrupo(d, chave) {
     const g = GRUPOS_EXCLUSAO[chave];

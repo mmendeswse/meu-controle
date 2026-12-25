@@ -31,7 +31,7 @@
   const N = window.Nucleo;
   const UI = window.UI;
 
-  const VERSAO_APP = "5.0.0";
+  const VERSAO_APP = "5.1.0";
   let DADOS = null;
   let ROTA = { secao: "dashboard", param: null };
   const PAGINAS = {};
@@ -40,7 +40,7 @@
   const estado = {}; // estado de interface por página (filtros, datas…) — não é salvo
 
   // menu na ordem do dia: o roteiro de hoje, depois cada área na ordem em que é usada
-  const MENU = ["dashboard", "evolucao", "alimentacao", "academia", "saude", "bemestar", "compras", "metas", "relatorios", "configuracoes"];
+  const MENU = ["dashboard", "evolucao", "alimentacao", "academia", "saude", "bemestar", "relogio", "compras", "metas", "relatorios", "configuracoes"];
   // telas antigas que viraram abas (links salvos e alertas continuam funcionando)
   const ALIAS = { refeicoes: ["alimentacao", "semana"], estoque: ["compras", "estoque"], habitos: ["bemestar", "habitos"], remedios: ["saude", "remedios"],
     jejum: ["bemestar", "jejum"], conquistas: ["metas", "conquistas"] };

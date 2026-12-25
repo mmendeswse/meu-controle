@@ -34,13 +34,14 @@
     c.checkins = d.bemEstar.length;
     c.seqCheckin = maiorSequencia(d.bemEstar.map((r) => r.data).sort());
     const alvoSono = (BE && BE.metaDe(d, "sono")) || 7;
-    const noitesBoas = d.bemEstar.filter((r) => { const h = BE ? BE.horasSono(r) : null; return h != null && h >= alvoSono; }).map((r) => r.data).sort();
+    const dias = BE ? BE.diasCompletos(d) : d.bemEstar;
+    const noitesBoas = dias.filter((r) => { const h = BE ? BE.horasSono(r) : null; return h != null && h >= alvoSono; }).map((r) => r.data).sort();
     c.noitesBoas = noitesBoas.length;
     c.seqSono = maiorSequencia(noitesBoas);
     c.alvoSono = alvoSono;
 
     // passos
-    const passos = d.bemEstar.filter((r) => N.temValor(r.passos));
+    const passos = dias.filter((r) => N.temValor(r.passos));
     c.maxPassos = passos.length ? Math.max.apply(null, passos.map((r) => Number(r.passos))) : 0;
     c.passosTotal = N.soma(passos, (r) => Number(r.passos) || 0);
     const metaPassos = (BE && BE.metaDe(d, "passos")) || 10000;

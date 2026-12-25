@@ -175,3 +175,19 @@ body.camera-aberta { overflow: hidden; }
 .bk-camada .btn, .sy-status .btn { background: var(--painel-3); }
 .ajuda-check { margin-top: 12px; } .aviso-instalar + .ajuda { margin-top: 14px; }
 .ajuda-limite { color: var(--dim); font-size: 14.5px; line-height: 1.5; }
+
+/* relógio ou pulseira */
+.rel-intro { text-align: center; } .rel-intro > svg { width: 46px; height: 46px; margin: 4px auto 8px; color: var(--marca); } .rel-intro h2 { font-size: 21px; } .rel-intro p { max-width: 520px; margin: 8px auto 0; color: var(--texto-2); line-height: 1.5; } .rel-intro .ajuda { color: var(--dim); }
+.rel-op h2 { display: flex; align-items: center; gap: 10px; } .rel-op h2 svg { width: 22px; height: 22px; color: var(--marca); } .rel-op > p { color: var(--texto-2); line-height: 1.5; }
+.rel-num { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 22px; align-items: center; } .rel-num > .kvs:only-child { grid-column: 1 / -1; }
+.rel-passos { display: grid; justify-items: center; gap: 8px; } .rel-passos p { color: var(--texto-2); font-size: 14px; text-align: center; } .rel-passos .anel-centro b { display: block; font-size: 25px; line-height: 1.1; } .rel-passos .anel-centro small { font-size: 14px; font-weight: 500; color: var(--dim); }
+.rel-num .kv > b small { color: var(--dim); font-weight: 500; }
+.rel-grande { margin-bottom: 12px; } .rel-grande b { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; } .rel-grande small { color: var(--dim); font-size: 15px; }
+.rel-treino { margin-top: 8px; } .rel-treino.ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-txt); font-size: 14px; } .rel-treino.ok svg { width: 16px; height: 16px; }
+.rel-ativ .linha-corpo { align-items: flex-start; }
+.ck-relogio { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 12px; padding: 11px 13px; border-radius: 13px; background: color-mix(in srgb, var(--marca) 11%, var(--painel)); color: var(--texto-2); font-size: 14.5px; line-height: 1.45; } .ck-relogio svg { flex: none; width: 20px; height: 20px; color: var(--marca); } .ck-relogio b { color: var(--texto); }
+.ajuda.centro { text-align: center; }
+.passos-instalar li > div { min-width: 0; } .passos-instalar code { overflow-wrap: anywhere; font-size: 13.5px; }
+.modal .campo + .kvs { margin-top: 14px; }
+@media (max-width: 370px) { .rel-num { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .rel-num { gap: 8px 16px; } .rel-num .kv > b small { display: block; line-height: 1.3; } }

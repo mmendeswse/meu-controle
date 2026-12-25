@@ -20,10 +20,10 @@
   // RESUMO
   // ==================================================================
   function hoje(d) {
-    const hj = N.hoje(0), r = BE.checkin(d, hj), h = BE.horasSono(r), v = (k) => (r && r[k] ? { valor: BE.nivel(k, r[k]).r, e: BE.emoji(k, r[k]) } : null);
+    const hj = N.hoje(0), r = BE.diaCompleto(d, hj), rel = (r && r.relogio) || {}, h = BE.horasSono(r), v = (k) => (r && r[k] ? { valor: BE.nivel(k, r[k]).r, e: BE.emoji(k, r[k]) } : null);
     const cel = (foco, rot, x, sub) => `<button class="ck-cel${x ? " ok" : ""}" data-acao="checkin" data-data="${hj}" data-foco="${foco}"><span>${rot}</span>${x ? `<b>${x.valor}</b>${sub || x.e ? `<small>${sub || x.e}</small>` : ""}` : `<b class="ck-add">${UI.svg("mais")}</b>`}</button>`;
-    return `<section class="card"><header class="titulo-bloco"><h2>Hoje</h2>${r ? `<button class="link-acao" data-acao="checkin" data-data="${hj}">Ver tudo</button>` : `<span>leva 10 segundos</span>`}</header>
-      <div class="ck-cels">${cel("sono", "Sono", h != null ? { valor: BE.fmtHoras(h) } : null, r && r.sonoQualidade ? BE.nivel("sonoQualidade", r.sonoQualidade).r.toLowerCase() : r && r.dormiu ? `${r.dormiu} a ${r.acordou}` : "")}${cel("humor", "Humor", v("humor"))}${cel("humor", "Energia", v("energia"))}${cel("humor", "Estresse", v("estresse"))}${cel("passos", "Passos", r && N.temValor(r.passos) ? { valor: nf(r.passos, 0) } : null, r && N.temValor(r.minutosAtivos) ? nf(r.minutosAtivos, 0) + " min ativos" : "")}${cel("sint", "Sintomas", r && (r.sintomas || []).length ? { valor: r.sintomas.length } : null, r && (r.sintomas || []).length ? UI.plural(r.sintomas.length, "anotado", "anotados") : "")}</div>
+    return `<section class="card"><header class="titulo-bloco"><h2>Hoje</h2>${BE.checkin(d, hj) ? `<button class="link-acao" data-acao="checkin" data-data="${hj}">Ver tudo</button>` : `<span>leva 10 segundos</span>`}</header>
+      <div class="ck-cels">${cel("sono", "Sono", h != null ? { valor: BE.fmtHoras(h) } : null, r && r.sonoQualidade ? BE.nivel("sonoQualidade", r.sonoQualidade).r.toLowerCase() : r && r.dormiu ? `${r.dormiu} a ${r.acordou}` : "")}${cel("humor", "Humor", v("humor"))}${cel("humor", "Energia", v("energia"))}${cel("humor", "Estresse", v("estresse"))}${cel("passos", "Passos", r && N.temValor(r.passos) ? { valor: nf(r.passos, 0) } : null, rel.passos ? "pelo relógio" : r && N.temValor(r.minutosAtivos) ? nf(r.minutosAtivos, 0) + " min ativos" : "")}${cel("sint", "Sintomas", r && (r.sintomas || []).length ? { valor: r.sintomas.length } : null, r && (r.sintomas || []).length ? UI.plural(r.sintomas.length, "anotado", "anotados") : "")}</div>
       ${r && (r.sintomas || []).length ? `<p class="ck-sint">${r.sintomas.map((s) => `<span class="tag">${esc(s)}</span>`).join(" ")}</p>` : ""}${r && r.obs ? `<p class="ajuda">“${esc(r.obs)}”</p>` : ""}</section>`;
   }
   function sono(d) {
@@ -47,7 +47,7 @@
   function passos(d) {
     const s = BE.serie(d, "passos", N.hoje(-13), N.hoje(0)), meta = BE.metaDe(d, "passos");
     return UI.card({ titulo: "Passos", sub: s.length ? `média de ${nf(N.media(s, (p) => p.valor), 0)} por dia` : "", acoes: meta || !s.length ? "" : `<button class="link-acao" data-acao="nova-meta" data-tipo="passos">Definir meta</button>`,
-      corpo: s.length < 2 ? UI.vazio({ titulo: "Anote os passos do dia", texto: "Copie do app de saúde do celular ou do relógio.", acao: "checkin", rotulo: "Registrar passos", dados: `data-foco="passos"` })
+      corpo: s.length < 2 ? UI.vazio({ titulo: "Passos do dia", texto: "Um relógio ou pulseira da Samsung traz os passos e o sono sozinho. Também dá para anotar.", acao: "ir", rotulo: "Usar o relógio", dados: `data-secao="relogio"` }) + `<p class="ajuda centro"><button class="link-acao" data-acao="checkin" data-foco="passos">Anotar os passos</button></p>`
         : G.barras(s.map((p) => ({ r: UI.dataCurta(p.data), v: p.valor, t: UI.dataLonga(p.data) })), { series: [{ nome: "Passos", cor: "var(--g3)" }], un: "passos", meta, metaRot: "meta de " + nf(meta, 0), altura: 160 }) });
   }
   function relacoes(d) {
@@ -60,7 +60,7 @@
     if (!l.length) return "";
     const v = (r, k) => (r[k] ? BE.emoji(k, r[k]) : "");
     return UI.card({ titulo: "Dias registrados", corpo: UI.tabela({ chave: "checkins", limite: 7, larguras: "1.4fr 90px 80px 80px 80px 90px", cols: [{ r: "Dia", k: "titulo" }, { r: "Sono", k: "valor", dir: true }, { r: "Humor", dir: true }, { r: "Energia", dir: true }, { r: "Estresse", dir: true }, { r: "Passos", dir: true }],
-      linhas: l.slice(0, 120).map((r) => { const h = BE.horasSono(r); return { chave: r.data, acao: `data-acao="checkin" data-data="${r.data}"`, cels: [`<b>${esc(UI.diaLegivel(r.data))}</b>`, h != null ? BE.fmtHoras(h) : "", v(r, "humor"), v(r, "energia"), v(r, "estresse"), N.temValor(r.passos) ? nf(r.passos, 0) : ""] }; }) }) });
+      linhas: l.slice(0, 120).map((r) => { const h = BE.horasSono(BE.diaCompleto(d, r.data) || r); return { chave: r.data, acao: `data-acao="checkin" data-data="${r.data}"`, cels: [`<b>${esc(UI.diaLegivel(r.data))}</b>`, h != null ? BE.fmtHoras(h) : "", v(r, "humor"), v(r, "energia"), v(r, "estresse"), N.temValor(r.passos) ? nf(r.passos, 0) : ""] }; }) }) });
   }
   function abaResumo(d) {
     return `<div class="grid"><div class="c6">${hoje(d)}${sono(d)}${passos(d)}</div><div class="c6">${humor(d)}${calendario(d)}${relacoes(d)}</div></div>${historico(d)}`;

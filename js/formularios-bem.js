@@ -57,24 +57,25 @@
   function checkin(data, foco) {
     const d = D();
     data = data || N.hoje(0);
-    const r = BE.checkin(d, data) || {}, h = BE.horasSono(r), v = (k) => (r[k] ? BE.nivel(k, r[k]).r.toLowerCase() : "");
+    const r = BE.checkin(d, data) || {}, cheio = BE.diaCompleto(d, data) || {}, doRel = cheio.relogio || {}, h = BE.horasSono(cheio), v = (k) => (r[k] ? BE.nivel(k, r[k]).r.toLowerCase() : "");
     // última noite com horários: "igual à última" preenche os dois campos
     const ant = d.bemEstar.filter((x) => x.dormiu && x.acordou && x.data < data).sort((x, y) => y.data.localeCompare(x.data))[0];
     const parte = (k, titulo, resumo, corpo) => `<details class="grupo-campos" id="ck-${k}"${!foco || foco === k ? " open" : ""}><summary><span>${titulo}</span><small>${resumo || ""}</small>${UI.svg("baixo")}</summary>${corpo}</details>`;
+    const doRelogio = (txt) => `<p class="ck-relogio">${UI.svg("pulseira")}<span>O relógio trouxe <b>${txt}</b>. Preencha só se quiser corrigir.</span></p>`;
     const TIT = { sono: "Como você dormiu", humor: "Como foi o dia", passos: "Passos e atividade", sint: "Sintomas" }, rel = UI.rotuloRelativo(data);
     const m = UI.abrirModal(`<h3>${TIT[foco] || "Check-in"}</h3>
       <label class="modal-data"><span>${data === N.hoje(0) ? "Hoje" : rel === UI.dataBR(data) ? UI.dataLonga(data) : rel}, ${UI.dataCurta(data)}</span>${UI.svg("calendario")}<input id="f_data" type="date" value="${esc(data)}" max="${N.hoje(0)}" aria-label="Mudar o dia"></label>
       ${parte("sono", "Sono", h != null ? BE.fmtHoras(h) + (r.sonoQualidade ? ", " + v("sonoQualidade") : "") : "", `
-        ${ant && h == null ? `<button type="button" class="btn pequeno" id="ckIgual">Igual à última: ${ant.dormiu} a ${ant.acordou}</button>` : ""}
+        ${doRel.sono ? doRelogio(`${BE.fmtHoras(h)}, das ${cheio.dormiu} às ${cheio.acordou}`) : ""}${ant && h == null ? `<button type="button" class="btn pequeno" id="ckIgual">Igual à última: ${ant.dormiu} a ${ant.acordou}</button>` : ""}
         <div class="par3"><div class="campo"><label for="f_dormiu">Dormi às</label><input id="f_dormiu" type="time" value="${esc(r.dormiu || "")}"></div>
           <div class="campo"><label for="f_acordou">Acordei às</label><input id="f_acordou" type="time" value="${esc(r.acordou || "")}"></div>
           <div class="campo"><label for="f_horas">Ou horas</label><input id="f_horas" type="number" step="0.25" min="0" max="24" inputmode="decimal" value="${N.temValor(r.sonoHoras) ? r.sonoHoras : ""}" placeholder="${h != null ? String(N.arred(h, 2)).replace(".", ",") : "7,5"}"></div></div>
         <span class="ck-rot">Qualidade</span>${escala("f_qual", BE.QUALIDADE, r.sonoQualidade)}`)}
       ${parte("humor", "Humor, energia e estresse", [v("humor"), r.energia ? "energia " + BE.emoji("energia", r.energia) : "", r.estresse ? "estresse " + BE.emoji("estresse", r.estresse) : ""].filter(Boolean).join(", "), `
         <span class="ck-rot">Humor</span>${escala("f_humor", BE.HUMOR, r.humor)}<span class="ck-rot">Energia</span>${escala("f_energia", BE.ENERGIA, r.energia)}<span class="ck-rot">Estresse</span>${escala("f_estresse", BE.ESTRESSE, r.estresse)}`)}
-      ${parte("passos", "Passos e atividade", N.temValor(r.passos) ? UI.numAuto(r.passos, 0) + " passos" : "", `
+      ${parte("passos", "Passos e atividade", N.temValor(cheio.passos) ? UI.numAuto(cheio.passos, 0) + " passos" : "", `${doRel.passos ? doRelogio(`${UI.numAuto(cheio.passos, 0)} passos${doRel.minutosAtivos ? ` e ${UI.numAuto(cheio.minutosAtivos, 0)} minutos ativos` : ""}`) : ""}
         <div class="par"><div class="campo"><label for="f_passos">Passos</label><input id="f_passos" type="number" min="0" step="100" inputmode="numeric" value="${N.temValor(r.passos) ? r.passos : ""}" placeholder="8000"></div>
-          <div class="campo"><label for="f_ativos">Minutos ativos</label><input id="f_ativos" type="number" min="0" step="5" inputmode="numeric" value="${N.temValor(r.minutosAtivos) ? r.minutosAtivos : ""}" placeholder="30"></div></div><p class="ajuda">Copie do app de saúde do celular ou do relógio.</p>`)}
+          <div class="campo"><label for="f_ativos">Minutos ativos</label><input id="f_ativos" type="number" min="0" step="5" inputmode="numeric" value="${N.temValor(r.minutosAtivos) ? r.minutosAtivos : ""}" placeholder="30"></div></div>${window.Relogio && window.Relogio.emUso(d) ? "" : `<p class="ajuda">Copie do app de saúde, ou <button type="button" class="link-acao" data-acao="ir" data-secao="relogio">ligue um relógio ou pulseira</button>.</p>`}`)}
       <details class="grupo-campos" id="ck-sint"${foco === "sint" || (r.sintomas || []).length || r.obs ? " open" : ""}><summary><span>Sintomas e anotações</span><small>${(r.sintomas || []).length || ""}</small>${UI.svg("baixo")}</summary>${UI.campoChips("f_sint", BE.SINTOMAS, r.sintomas || [])}
         <div class="campo"><label for="f_obs">Anotações</label><textarea id="f_obs" rows="2" placeholder="o que pode ter influenciado o dia">${esc(r.obs || "")}</textarea></div></details>
       ${UI.botoesModal(!!r.id)}`, { largo: true, semFoco: true });

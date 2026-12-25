@@ -5,7 +5,8 @@
  * recebe o objeto de dados e devolve números e listas.
  *
  *   check-in     sono (horas e qualidade), humor, energia, estresse,
- *                passos e minutos ativos — um registro por dia
+ *                passos e minutos ativos — um registro por dia. O que a
+ *                pessoa não escreveu é completado pelo relógio (relogio.js)
  *   hábitos      hábitos próprios (sim/não ou quantidade), dias da semana,
  *                horário opcional e desafios com duração
  *   remédios     remédios, vitaminas e suplementos: horários, dias, doses
@@ -108,10 +109,31 @@
     if (chave === "sono") return horasSono(r);
     return N.temValor(r[chave]) ? Number(r[chave]) : null;
   }
-  function doDia(d, chave, data) { return valorDe(checkin(d, data), chave); }
+  // check-in + relógio. O que a pessoa escreveu vale; o relógio só completa o que falta.
+  // "relogio" diz quais partes vieram dele. Serve para ler: para gravar, use checkin().
+  function completar(r, w, data) {
+    if (!w) return r;
+    const o = Object.assign({ data }, r || {}), dele = {};
+    if (horasSono(r) == null && w.sono) { o.dormiu = w.sono.de; o.acordou = w.sono.ate; o.sonoHoras = w.sono.min / 60; dele.sono = true; }
+    if (!N.temValor(o.passos) && w.passos) { o.passos = w.passos; dele.passos = true; }
+    if (!N.temValor(o.minutosAtivos) && w.min) { o.minutosAtivos = w.min; dele.minutosAtivos = true; }
+    o.relogio = dele;
+    return o;
+  }
+  function diaCompleto(d, data) { return completar(checkin(d, data), global.Relogio ? global.Relogio.dia(d, data) : null, data); }
+  function diasCompletos(d) {
+    if (!d.relogio || !d.relogio.length) return d.bemEstar;
+    return N.memo(d, "BE.diasCompletos", () => {
+      const por = {};
+      d.relogio.forEach((w) => { por[w.data] = completar(null, w, w.data); });
+      d.bemEstar.forEach((r) => { por[r.data] = diaCompleto(d, r.data) || r; });
+      return Object.keys(por).sort().map((k) => por[k]);
+    });
+  }
+  function doDia(d, chave, data) { return valorDe(diaCompleto(d, data), chave); }
 
   function serie(d, chave, ini, fim) {
-    return d.bemEstar.filter((r) => (!ini || r.data >= ini) && (!fim || r.data <= fim))
+    return diasCompletos(d).filter((r) => (!ini || r.data >= ini) && (!fim || r.data <= fim))
       .map((r) => ({ data: r.data, valor: valorDe(r, chave) }))
       .filter((p) => p.valor != null)
       .sort((a, b) => a.data.localeCompare(b.data));
@@ -136,7 +158,7 @@
     const out = [];
     const F = global.Fitness, AL = global.Alimentacao;
     const ini = N.hoje(-60), fim = N.hoje(0);
-    const regs = d.bemEstar.filter((r) => N.entre(r.data, ini, fim));
+    const regs = diasCompletos(d).filter((r) => N.entre(r.data, ini, fim));
     const comparar = (rotulo, chave, teste, txtSim, txtNao, ic, minimo) => {
       const a = [], b = [];
       regs.forEach((r) => {
@@ -417,7 +439,7 @@
   global.BemEstar = {
     CAMPOS_REMEDIO, CAMPOS_HABITO, versaoEm, guardarVersao, remarcarDosesDeHoje,
     HUMOR, ENERGIA, ESTRESSE, QUALIDADE, SINTOMAS, ESCALAS, ROTULO_CHAVE, nivel, emoji, metaDe,
-    checkin, gravarCheckin, horasEntre, horasSono, valorDe, doDia, serie, media, diasComCheckin, debitoSono, relacoes,
+    checkin, gravarCheckin, diaCompleto, diasCompletos, horasEntre, horasSono, valorDe, doDia, serie, media, diasComCheckin, debitoSono, relacoes,
     CORES_HABITO, MODELOS, habito, habitosAtivos, habitosDoDia, previstoNoDia, registro, gravarHabito, valorNoDia, automatico, cumpridoNoDia, progressoNoDia, sequencia, taxa, desafio, fimDesafio, inicioHabito,
     TIPOS_REMEDIO, EMOJI_REMEDIO, UNIDADES_DOSE, unidade, remedio, remediosAtivos, previstoRemedio, dose, gravarDose, dosesDoDia, dosesPorDia, estoque, adesao, atrasoMin,
     PROTOCOLOS, jejumAtivo, horasJejum, jejunsConcluidos, estatJejum, fmtHoras

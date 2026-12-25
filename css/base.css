@@ -67,7 +67,7 @@ body { --cy: var(--marca); --laranja: var(--marca); }
 body[data-secao="evolucao"] { --marca: var(--c-corpo); --marca-txt: var(--c-corpo-txt); --marca-sobre: var(--c-corpo-sobre); }
 body[data-secao="alimentacao"] { --marca: var(--c-comer); --marca-txt: var(--c-comer-txt); --marca-sobre: var(--c-comer-sobre); }
 body[data-secao="academia"] { --marca: var(--c-treino); --marca-txt: var(--c-treino-txt); --marca-sobre: var(--c-treino-sobre); }
-body[data-secao="bemestar"] { --marca: var(--c-bem); --marca-txt: var(--c-bem-txt); --marca-sobre: var(--c-bem-sobre); }
+body[data-secao="bemestar"], body[data-secao="relogio"] { --marca: var(--c-bem); --marca-txt: var(--c-bem-txt); --marca-sobre: var(--c-bem-sobre); }
 body[data-secao="saude"] { --marca: var(--c-saude); --marca-txt: var(--c-saude-txt); --marca-sobre: var(--c-saude-sobre); }
 body[data-secao="compras"] { --marca: var(--c-compras); --marca-txt: var(--c-compras-txt); --marca-sobre: var(--c-compras-sobre); }
 body[data-secao="relatorios"] { --marca: var(--c-relat); --marca-txt: var(--c-relat-txt); --marca-sobre: var(--c-relat-sobre); }
@@ -164,7 +164,7 @@ html[data-fundo="pontos"] body::before { background: radial-gradient(color-mix(i
 [data-secao="evolucao"] { --ic: var(--c-corpo); --ic-txt: var(--c-corpo-txt); }
 [data-secao="alimentacao"] { --ic: var(--c-comer); --ic-txt: var(--c-comer-txt); }
 [data-secao="academia"] { --ic: var(--c-treino); --ic-txt: var(--c-treino-txt); }
-[data-secao="bemestar"] { --ic: var(--c-bem); --ic-txt: var(--c-bem-txt); }
+[data-secao="bemestar"], [data-secao="relogio"] { --ic: var(--c-bem); --ic-txt: var(--c-bem-txt); }
 [data-secao="saude"] { --ic: var(--c-saude); --ic-txt: var(--c-saude-txt); }
 [data-secao="compras"] { --ic: var(--c-compras); --ic-txt: var(--c-compras-txt); }
 [data-secao="metas"] { --ic: var(--c-metas); --ic-txt: var(--c-metas-txt); }

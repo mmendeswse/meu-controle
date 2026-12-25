@@ -88,6 +88,7 @@
     { r: "Seus dados", itens: [
       { k: "backup", ic: "escudo", r: "Backup", s: "Cópia de segurança e restauração", p: "backup restaurar exportar importar planilha copia seguranca pasta", cartoes: (d) => [backup(d)] },
       { k: "sync", ic: "sync", r: "Sincronização", s: "Os mesmos dados em todos os aparelhos", p: "sincronizar aparelhos github qr code conta celular computador", se: () => !!window.Sync, cartoes: () => [window.Sync.cartaoAjustes()] },
+      { k: "relogio", ic: "pulseira", r: "Relógio ou pulseira", s: "Passos e sono do Samsung Health", p: "relogio pulseira smartwatch smartband samsung galaxy fit watch google health passos sono batimentos conexao saude importar", se: () => !!window.PaginaRelogio, cartoes: (d) => [window.PaginaRelogio.cartaoConexao(d)] },
       { k: "seguranca", ic: "cadeado", r: "Segurança", s: "Bloqueio com PIN, Face ID ou digital", p: "pin senha bloqueio face id digital biometria travar", se: () => !!window.Trava, cartoes: () => [window.Trava.cartaoAjustes()] },
       { k: "integracao", ic: "compras", r: "Compras e estoque", s: "O que o app faz sozinho entre comida, lista e despensa", p: "integracao lista automatica estoque planejamento desconta", cartoes: (d) => [integracao(d)] },
       { k: "dados", ic: "lixo", r: "Excluir dados", s: "Apagar uma parte, tudo, ou ver o exemplo", p: "excluir apagar reset zerar dados exemplo demo privacidade espaco", cartoes: (d) => [privacidade(d), exclusao(d)] }

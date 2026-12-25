@@ -143,6 +143,18 @@
       resumo: `${o.titulo || series[0].nome}: ${n} barras, média de ${fmt(media, o.casas)}${un}, maior ${fmt(Math.max.apply(null, topo), o.casas)}${un}.` });
   }
 
+  // faixa de cada dia, do menor ao maior valor, com um ponto na média.
+  // itens: [{ r, t, a: menor, b: maior, m: média }] · o: { un, casas, cor, altura }
+  function faixas(itens, o) {
+    o = o || {};
+    if (!itens.length) return "";
+    const e = escala(Math.min.apply(null, itens.map((i) => i.a)), Math.max.apply(null, itens.map((i) => i.b)), { marcas: o.marcas }), n = itens.length, un = Nucleo.unid(o.un), cor = o.cor || CORES.marca, x = (i) => ((i + 0.5) / n) * 100;
+    const corpo = `<div class="gr-barras gr-faixas${n > 24 ? " finas" : ""}" style="--c:${cor}">${itens.map((i) => `<div class="gr-col"><i style="bottom:${pc(e.y(i.a))};height:${pc(Math.max(1.5, e.y(i.b) - e.y(i.a)))}"></i><b style="bottom:${pc(e.y(i.m))}"></b></div>`).join("")}</div>`;
+    const dados = { x: itens.map((_, i) => N.arred(x(i), 2)), r: itens.map((i) => i.t || i.r), u: un, c: o.casas || 0, m: 0, s: [["Maior", "b"], ["Média", "m"], ["Menor", "a"]].map((k) => ({ n: k[0], c: cor, v: itens.map((i) => i[k[1]]) })) };
+    return moldura({ esc: e, dados, corpo, casas: o.casas, altura: o.altura, classe: "gr-b", eixoX: rotulosX(itens.map((i) => i.r), x, o.rotulos || Math.min(n, 7)),
+      resumo: `${n} dias, média de ${fmt(N.media(itens, (i) => i.m), 0)}${un}, menor ${fmt(Math.min.apply(null, itens.map((i) => i.a)), 0)}${un}, maior ${fmt(Math.max.apply(null, itens.map((i) => i.b)), 0)}${un}.` });
+  }
+
   // uma tira de quadradinhos por medida, um por dia: legível onde três linhas se cruzariam o tempo todo.
   // ls: [{ nome, cor, pontos: [{data, valor}], nomes: ["", "Muito mal", …] }] · o: { ini, fim, max }
   function tiras(ls, o) {
@@ -197,5 +209,5 @@
   document.addEventListener("pointerdown", (e) => { const a = e.target.closest && e.target.closest(".gr-area"); if (a) mostrar(a.closest(".gr"), e.clientX); else fechar(); }, { passive: true });
   global.addEventListener("scroll", fechar, { passive: true });
 
-  global.Graficos = { CORES, CATEGORIAS, linha, linhas, barras, tiras, partes, faisca, escala };
+  global.Graficos = { CORES, CATEGORIAS, linha, linhas, barras, faixas, tiras, partes, faisca, escala };
 })(window);

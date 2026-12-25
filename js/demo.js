@@ -324,6 +324,29 @@
     vac("Gripe (influenza)", "Anual", H(-236), H(129)); vac("Hepatite B", "1ª dose", H(-190)); vac("Hepatite B", "2ª dose", H(-160), H(11)); vac("Covid-19", "Reforço", H(-410)); vac("dT (difteria e tétano)", "Reforço", H(-900));
     d.ficha = { sangue: "O+", alergias: "Amoxicilina (mancha na pele)", condicoes: "Pressão no limite, em acompanhamento", cirurgias: "", plano: "", cartao: "", sus: "", medico: "Dr. Paulo Exemplo", obs: "", contatos: [{ nome: "Ana, irmã", tel: "(11) 90000-0000" }], atualizadoEm: H(-24) };
 
+    // ---------------------------------------------------------------
+    // relógio: nos últimos 45 dias o sono e os passos vieram de uma pulseira
+    // ---------------------------------------------------------------
+    const R = global.Relogio;
+    if (R) {
+      const agora = new Date(), parte = Math.min(1, Math.max(0.08, (agora.getHours() - 6) / 16)), mm = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3)), dias = [];
+      for (let i = 44; i >= 0; i--) {
+        const data = H(-i), c = d.bemEstar.find((x) => x.data === data), de = c ? c.dormiu : hora(23, 5 + Math.floor(rnd() * 50)), ate = c ? c.acordou : hora(6, 10 + Math.floor(rnd() * 45)), leito = (mm(ate) - mm(de) + 1440) % 1440, t = !!treinou[data];
+        const acord = Math.round(leito * (0.05 + rnd() * 0.05)), prof = Math.round(leito * (0.14 + rnd() * 0.08)), rem = Math.round(leito * (0.18 + rnd() * 0.07)), min = leito - acord;
+        const passos = Math.round((c && c.passos ? c.passos : 7600 + (rnd() - 0.5) * 3000) * (i ? 1 : parte)), rep = 53 + Math.round(rnd() * 5 - (44 - i) / 22), x = { data, passos, metros: Math.round(passos * 0.72), kcal: Math.round(passos * 0.036 + (t && i ? 210 : 0)), min: c && c.minutosAtivos ? c.minutosAtivos : Math.round(18 + rnd() * 30), ap: "Galaxy Fit3" };
+        x.sono = { de, ate, min, prof, leve: min - prof - rem, rem, acord };
+        x.fc = { min: rep, med: 69 + Math.round(rnd() * 7), max: t && i ? 148 + Math.round(rnd() * 22) : 112 + Math.round(rnd() * 20) };
+        x.ox = { min: 91 + Math.round(rnd() * 3), med: 96 + Math.round(rnd()) };
+        x.ativ = [];
+        const tr = i ? d.treinos.find((y) => y.data === data && y.status === "Realizado") : null;
+        if (tr) x.ativ.push(R.atividade({ fonte: "google", codigo: tr.fichaId ? "STRENGTH_TRAINING" : "STATIONARY_BIKE", ini: hora(18, 5 + Math.floor(rnd() * 20)), min: tr.duracao, kcal: tr.duracao * (tr.fichaId ? 5.1 : 7.4), fc: 112 + rnd() * 16 }));
+        if (i && rnd() < 0.34) { const m = 22 + Math.round(rnd() * 28); x.ativ.push(R.atividade({ fonte: "google", codigo: "WALKING", ini: hora(12, 35 + Math.floor(rnd() * 20)), min: m, m: m * 88, kcal: m * 4.6, fc: 98 + rnd() * 12 })); }
+        dias.push(x);
+        if (c) { c.dormiu = c.acordou = c.passos = c.minutosAtivos = null; } // no exemplo, quem mede é a pulseira
+      }
+      R.aplicar(d, dias, "arquivo");
+    }
+
     d.config.aparencia = Object.assign({}, d.config.aparencia, { avatar: "😎", avatarCor: "azul" });
     return d;
   }

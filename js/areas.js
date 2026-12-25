@@ -23,6 +23,7 @@
     { k: "academia", r: "Treino", s: "Treinos, fichas e cargas", area: "academia" },
     { k: "saude", r: "Saúde", s: "Remédios, pressão, consultas, exames e vacinas", area: "saude" },
     { k: "bemestar", r: "Bem-estar", s: "Sono, humor, hábitos e jejum", area: "bemestar" },
+    { k: "relogio", r: "Relógio", s: "Passos, sono e batimentos medidos", area: "relogio", ic: "pulseira" },
     { k: "compras", r: "Compras", s: "Lista, estoque e gastos com comida", area: "compras" },
     { k: "metas", r: "Metas", s: "Metas e conquistas", area: "metas" },
     { k: "relatorios", r: "Relatórios", s: "Resumo do período e exportação", area: "relatorios" },
@@ -40,6 +41,7 @@
     { k: "checkin", r: "Sono e humor", s: "check-in diário", pai: "bemestar" },
     { k: "habitos", r: "Hábitos e desafios", s: "", pai: "bemestar" },
     { k: "jejum", r: "Jejum", s: "", pai: "bemestar" },
+    { k: "relogio", ic: "pulseira", r: "Relógio ou pulseira", s: "passos, sono e batimentos do Samsung Health" },
     { k: "compras", ic: "compras", r: "Compras", s: "lista do mês, estoque e gastos" },
     { k: "metas", ic: "metas", r: "Metas e conquistas", s: "" },
     { k: "relatorios", ic: "relatorios", r: "Relatórios", s: "resumos e exportação" }
@@ -87,7 +89,7 @@
   // ---------------------------------------------------------------------
   // navegação: barra lateral, abas do celular, menu "Mais" e botão +
   // ---------------------------------------------------------------------
-  function iconeDe(k) { return UI.svg(k); }
+  function iconeDe(k) { const s = SECOES.find((x) => x.k === k); return UI.svg((s && s.ic) || k); }
   // ordem do menu escolhida em Ajustes → Navegação (Hoje sempre primeiro, Ajustes sempre por último)
   function ordem(d) {
     const pad = SECOES.map((s) => s.k), meio = pad.filter((k) => k !== "dashboard" && k !== "configuracoes");
@@ -144,7 +146,7 @@
     progresso: { r: "Progresso do corpo", s: "primeira medida, atual e meta", area: "evolucao" }
   };
   const TILES = {
-    treinos: { r: "Treinos", area: "academia" }, peso: { r: "Peso", area: "evolucao" }, sono: { r: "Sono", area: "checkin" }, pressao: { r: "Pressão", area: "sinais" },
+    treinos: { r: "Treinos", area: "academia" }, peso: { r: "Peso", area: "evolucao" }, sono: { r: "Sono", area: "checkin" }, passos: { r: "Passos", area: "checkin" }, pressao: { r: "Pressão", area: "sinais" },
     gasto: { r: "Gasto no mês", area: "compras" }, estoque: { r: "Estoque baixo", area: "compras" }, conquistas: { r: "Conquistas", area: "metas" }
   };
   function cartoesHoje(d) {
@@ -204,6 +206,7 @@
     if (!p) return;
     const d = App().dados();
     d.config.areas = Object.assign({}, p.areas);
+    if (global.Relogio && global.Relogio.emUso(d)) d.config.areas.relogio = true; // quem já usa o relógio continua vendo a tela
     d.config.abas = p.abas.slice();
     d.config.perfilUso = k;
     d.config.rotina.mostrar.peso = p.peso;

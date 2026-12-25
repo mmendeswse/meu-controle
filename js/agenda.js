@@ -357,5 +357,5 @@
   App().aoSalvar((d, abertura) => { setTimeout(talvezEnviar, abertura ? 2500 : 800); });
   App().aoRenderizar(() => atualizarAviso());
 
-  global.Agenda = { configurado, conectadoAqui, desejados, cartaoAjustes, enviar, pedirToken, estado: st };
+  global.Agenda = { idCliente, carregarGIS, configurado, conectadoAqui, desejados, cartaoAjustes, enviar, pedirToken, estado: st };
 })(window);

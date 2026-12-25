@@ -87,10 +87,10 @@
       else if (diaDePeso) add({ chave: "peso", hora: hAcordar, titulo: "Peso", sub: mostrar.peso === "semanal" ? "dia da pesagem semanal" : "de preferência em jejum", opcional: mostrar.peso !== "semanal", cor: COR("c-corpo"), ic: "peso", acao: `data-acao="rapido-peso"`, cta: "Registrar peso" });
     }
     // sono da noite
-    const ck = BE.checkin(d, hj);
+    const ck = BE.diaCompleto(d, hj), doRelogio = (ck && ck.relogio) || {};
     if (mostrar.sono !== false && AR.area(d, "checkin")) {
       const hs = BE.horasSono(ck);
-      add({ chave: "sono", hora: hAcordar, feito: hs != null, titulo: "Sono da noite", sub: hs != null ? BE.fmtHoras(hs) + (ck.sonoQualidade ? ", " + BE.nivel("sonoQualidade", ck.sonoQualidade).r.toLowerCase() : "") : "como você dormiu?", cor: COR("c-bem"), ic: "sono",
+      add({ chave: "sono", hora: hAcordar, feito: hs != null, titulo: "Sono da noite", sub: hs != null ? BE.fmtHoras(hs) + (doRelogio.sono ? ", pelo relógio" : ck.sonoQualidade ? ", " + BE.nivel("sonoQualidade", ck.sonoQualidade).r.toLowerCase() : "") : "como você dormiu?", cor: COR("c-bem"), ic: "sono",
         acao: `data-acao="checkin" data-data="${hj}" data-foco="sono"`, cta: "Registrar sono" });
     }
     // refeições: as registradas ou planejadas e as que a pessoa costuma fazer
@@ -312,6 +312,10 @@
         return { rota: "evolucao", rotulo: "Peso", valor: `${UI.num(a.valor, 1)} <small>kg</small>`, sub: ant ? `${UI.sinal(a.valor - ant.valor, 1, "kg")} desde ${UI.dataCurta(ant.data)}` : "em " + UI.dataCurta(a.data) };
       },
       sono: () => { const m = BE.media(d, "sono", N.hoje(-6), N.hoje(0)), n = BE.doDia(d, "sono", N.hoje(0)); return { rota: "bemestar", rotulo: "Sono", valor: n != null ? BE.fmtHoras(n) : m.media != null ? BE.fmtHoras(m.media) : UI.SEM_DADOS, sub: m.media != null ? (n != null ? `média da semana ${BE.fmtHoras(m.media)}` : "média da semana") : "registre ao acordar" }; },
+      passos: () => {
+        const n = BE.doDia(d, "passos", N.hoje(0)), m = BE.media(d, "passos", N.hoje(-6), N.hoje(0)); if (m.media == null) return null;
+        return { rota: window.Relogio && window.Relogio.temDados(d) ? "relogio" : "bemestar", rotulo: "Passos", valor: UI.numAuto(n != null ? n : m.media, 0), sub: n != null ? `média da semana ${UI.numAuto(m.media, 0)}` : "média da semana" };
+      },
       pressao: () => {
         const u = SD.ultimo(d, "pressao"); if (!u) return null;
         const f = SD.classificar(d, u);
@@ -391,7 +395,7 @@
       if (comArco) cols[0].push(`<div style="order:-1">${arco(d, itens)}</div>`);
       // avisos em faixas finas, depois de comida e água
       const sempreNoArco = comArco && foco && foco.sempre;
-      const faixas = [faixaJejum(d), novo || sempreNoArco || !window.Sugestoes ? "" : window.Sugestoes.cartaoHoje(d), window.Backup ? window.Backup.cartaoHoje(d) : "", novo || !window.Ajuda ? "" : window.Ajuda.cartaoDica(d)].filter(Boolean);
+      const faixas = [faixaJejum(d), window.PaginaRelogio ? window.PaginaRelogio.faixaHoje(d) : "", novo || sempreNoArco || !window.Sugestoes ? "" : window.Sugestoes.cartaoHoje(d), window.Backup ? window.Backup.cartaoHoje(d) : "", novo || !window.Ajuda ? "" : window.Ajuda.cartaoDica(d)].filter(Boolean);
       const cartoes = AR.cartoesHoje(d);
       if (faixas.length) cols[0].push(`<div class="hoje-faixas" style="order:${(cartoes.indexOf("aneis") + 1) * 2 + 1}">${faixas.slice(0, 2).join("")}</div>`);
       cartoes.forEach((k, i) => { const h = novo && k !== "aneis" && k !== "seudia" ? "" : FAZ[k](d); if (h) cols[LADO[k]].push(`<div style="order:${(i + 1) * 2}">${h}</div>`); });
