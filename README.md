@@ -165,6 +165,8 @@ Saúde do Android. Os dados chegam por dois caminhos, e dá para usar os dois:
 - **Pela conta Google** (`js/relogio-google.js`): relógio → Samsung Health → Conexão Saúde → app Google
   Health → conta Google → Google Health API v4, só leitura. Na primeira vez traz 90 dias; depois, só os
   últimos. Enquanto o acesso do Google vale (1 hora), busca sozinho ao abrir; depois, um toque renova.
+  A conta precisa de um perfil no app Google Health. Sem ele, o login funciona, mas a API responde 400
+  `FAILED_PRECONDITION` (`ACCOUNT_NOT_LINKED`), e a tela Relógio mostra o que fazer no celular.
   Cada permissão é uma caixa na tela do Google: o que ficar sem marcar não vem, e a tela Relógio diz o
   que falta, com um botão para liberar. Cada dado tem a própria marca de até onde veio
   (`config.relogio.buscas`), então o que for liberado depois também traz os 90 dias, e um dado que

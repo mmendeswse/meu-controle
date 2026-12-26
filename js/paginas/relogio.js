@@ -100,10 +100,31 @@
     if (RG.estado.rodando || RG.estado.erro || !sem.some((i) => !R.quantos(d, R.ITENS[i].campos[0], 3))) return "";
     return UI.faixa({ chave: "rel-permissao", icone: "alerta", cor: "var(--aviso-txt)", titulo: "Falta permissão para " + nomes(sem), texto: "A tela do Google mostra uma caixa para cada parte. Marque todas.", acoes: `<button class="btn pequeno" data-acao="rel-consentir">Liberar no Google</button>` });
   }
+  // alto da tela: o Google aceitou a ligação, mas falta algo no celular para os dados existirem
+  const LOJA = "https://play.google.com/store/apps/details?id=com.fitbit.FitbitMobile"; // o app Google Health
+  function faltaNoCelular(d) {
+    const cartao = (t, s, l, botoes, fim) => `<section class="card rel-op rel-falta"><header class="titulo-bloco"><h2>${UI.svg("alerta")}${t}</h2></header><p>${s}</p>${passos(l)}<div class="botoes-linha">${botoes}</div>${fim ? `<p class="ajuda">${fim}</p>` : ""}</section>`;
+    if (!RG.conectadoAqui() || d.demo) return "";
+    if (RG.semPerfil()) return cartao("Falta criar o perfil no Google Health", "O Google aceitou a ligação, mas a conta que você escolheu ainda não tem perfil no app Google Health. Sem ele, nada chega aqui.", [
+      "Abra o app <b>Google Health</b> e entre com a mesma conta Google que você escolheu aqui.",
+      "Crie o perfil até aparecer a tela inicial dele. Se ele perguntar o aparelho, escolha usar só o app.",
+      "No alto dele, à esquerda, toque em <b>Conexões</b> e em <b>Apps parceiros</b>. Sincronize com os seus apps de saúde e permita tudo.",
+      "Quando os passos aparecerem lá, volte aqui e toque em <b>Já criei, buscar</b>."
+    ], `<a class="btn primario" href="${LOJA}" target="_blank" rel="noopener">Abrir o Google Health</a><button class="btn" data-acao="rel-buscar">Já criei, buscar</button>`,
+      `Já usa o Google Health com outra conta? <button class="link-acao" data-acao="rel-outra-conta">Trocar a conta</button>. Falta o lado da Samsung? <button class="link-acao" data-acao="rel-guia-google">Ver o passo a passo completo</button>.`);
+    if (R.temDados(d) || RG.estado.erro || RG.estado.rodando || !R.cfg(d).google || RG.semPermissao(d).length) return "";
+    return cartao("Ligado, mas nada chegou ainda", "O Meu Controle já lê a sua conta, só que o Google Health não tem nada da pulseira.", [
+      "Abra o <b>Samsung Health</b> e puxe a tela para baixo, para a pulseira mandar o que mediu.",
+      "Nas <b>Configurações</b> dele, abra <b>Conexão Saúde</b> e permita tudo. Confira também se está ligado o consentimento para usar dados de saúde.",
+      "No app <b>Google Health</b>, veja em <b>Conexões</b>, <b>Apps parceiros</b>, se o Conexão Saúde está ligado.",
+      "Quando os passos aparecerem no Google Health, volte aqui e busque de novo."
+    ], `<button class="btn primario" data-acao="rel-buscar">Buscar de novo</button><button class="btn" data-acao="rel-guia-google">Passo a passo completo</button>`);
+  }
   function situacao(d) {
     const c = R.cfg(d), e = RG.estado, aqui = RG.conectadoAqui(), caixa = (cl, ic, t, s, b) => `<div class="sy-status ${cl}"><span class="${ic === "sync" && !cl ? "sy-gira" : ""}">${UI.svg(ic)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ""}${b || ""}</div></div>`;
     if (e.rodando) return caixa("", "sync", "Buscando os dados do relógio…", e.passo ? esc(e.passo) : "Leva alguns segundos.");
     const liberar = `<button class="btn pequeno" data-acao="rel-consentir">Liberar no Google</button>`;
+    if (aqui && !d.demo && RG.semPerfil()) return App.rota().secao === "relogio" ? "" : caixa("aviso", "alerta", "Falta criar o perfil no Google Health", "Sem ele, nada da pulseira chega aqui.", `<button class="btn pequeno" data-acao="rel-guia-google">Ver o passo a passo</button>`); // na tela Relógio já está no alto
     if (e.erro) return caixa("erro", "alerta", "Não consegui buscar", esc(e.erro), e.tipoErro === "desligada" ? `<button class="btn pequeno" data-acao="rel-guia-dono">Ver como ligar</button>` : e.tipoErro === "semconta" ? `<button class="btn pequeno" data-acao="rel-guia-google">Ver o passo a passo</button>` : e.tipoErro === "permissao" ? liberar : "");
     if (aqui) {
       const sem = App.rota().secao === "relogio" && avisoPermissao(d) ? [] : RG.semPermissao(d), ruins = RG.comFalha(d); // na tela Relógio o aviso já está no alto
@@ -118,7 +139,7 @@
   function cartaoConexao(d) {
     const c = R.cfg(d), aqui = RG.conectadoAqui(), tem = R.temDados(d), ap = c.aparelhos.slice(0, 6);
     return UI.card({ titulo: "Relógio ou pulseira", sub: "passos, sono, batimentos e atividades", id: "sec-relogio", corpo: `${situacao(d)}
-      <div class="botoes-linha">${aqui ? `<button class="btn primario" data-acao="rel-buscar">${UI.svg("sync")}Buscar agora</button>` : `<button class="btn primario" data-acao="rel-conectar">Conectar com o Google</button>`}<button class="btn" data-acao="rel-arquivo">Abrir arquivo do Samsung Health</button></div>
+      <div class="botoes-linha">${aqui ? `<button class="btn primario${RG.estado.rodando ? " buscando" : ""}" data-acao="rel-buscar"${RG.estado.rodando ? " disabled" : ""}>${UI.svg("sync")}Buscar agora</button>` : `<button class="btn primario" data-acao="rel-conectar">Conectar com o Google</button>`}<button class="btn" data-acao="rel-arquivo">Abrir arquivo do Samsung Health</button></div>
       <p class="ajuda">O Samsung Health não manda para o Google as calorias e os minutos ativos do dia. Eles só vêm pelo arquivo.</p>
       <p class="ajuda">Veja <button class="link-acao" data-acao="rel-guia-google">como preparar o celular</button> e <button class="link-acao" data-acao="rel-guia-arquivo">como baixar o arquivo</button>.</p>
       ${ap.length ? `<span class="ap-rot">Aparelhos</span><div class="kvs">${ap.map((a) => `<div class="kv"><span>${esc(a.nome)}</span><b>${a.de === a.ate ? UI.dataBR(a.de) : `${UI.dataBR(a.de)} a ${UI.dataBR(a.ate)}`}</b></div>`).join("")}</div>` : ""}
@@ -129,7 +150,8 @@
         ${tem || aqui ? `<div class="botoes-linha">${aqui ? `<button class="btn pequeno" data-acao="rel-desconectar">Desconectar do Google</button>` : ""}${tem ? `<button class="btn pequeno perigo" data-acao="rel-apagar">Apagar o que veio do relógio</button>` : ""}</div>` : ""}</details>` });
   }
   function atualizarConexao() {
-    const el = document.getElementById("sec-relogio");
+    const el = document.getElementById("sec-relogio"), busca = RG.estado.rodando;
+    document.querySelectorAll('[data-acao="rel-buscar"]').forEach((b) => { b.classList.toggle("buscando", busca); b.disabled = busca; });
     if (!el || UI.modalAberto()) return;
     const t = document.createElement("div"); st.opcoes = !!el.querySelector(".dobra[open]"); t.innerHTML = cartaoConexao(App.dados());
     el.replaceWith(t.firstElementChild);
@@ -141,7 +163,7 @@
     return `<section class="card rel-intro">${UI.svg("pulseira")}<h2>O que o relógio mede, aqui dentro</h2><p>Passos, sono, batimentos, oxigênio e atividades completam o que você não anotou. Se você anotar, vale o seu número.</p>
         <p class="ajuda">Serve para o que usa o Samsung Health, como Galaxy Fit e Galaxy Watch. Trocou de relógio? Continua igual.</p></section>
       ${RG.estado.erro || RG.estado.rodando ? `<section class="card" id="sec-relogio">${situacao(d)}</section>` : ""}
-      <div class="grid"><div class="c6">${op("sync", "Pela conta Google", "Atualiza ao abrir o app, no celular e no computador, com passos, sono, batimentos, oxigênio e atividades. Precisa do app Google Health no celular, e os dados passam pela sua conta Google.", "rel-conectar", "Conectar", "rel-guia-google", "Como preparar o celular")}</div>
+      <div class="grid"><div class="c6">${op("sync", "Pela conta Google", "Atualiza ao abrir o app, no celular e no computador, com passos, sono, batimentos, oxigênio e atividades. Precisa do app Google Health no celular, com o perfil criado, e os dados passam pela sua conta Google.", "rel-conectar", "Conectar", "rel-guia-google", "Como preparar o celular")}</div>
       <div class="c6">${op("caixa", "Por arquivo", "Traz o histórico inteiro do Samsung Health, também com calorias, minutos ativos e nota do sono. Nada sai do aparelho, mas você repete quando quiser atualizar.", "rel-arquivo", "Abrir arquivo", "rel-guia-arquivo", "Como baixar o arquivo")}</div></div>`;
   }
 
@@ -151,22 +173,24 @@
   const passos = (l) => `<ol class="passos-instalar">${l.map((p, i) => `<li><span class="num-passo">${i + 1}</span><div>${p}</div></li>`).join("")}</ol>`;
   const guia = (titulo, sub, l, fim, botao) => UI.abrirModal(`<h3>${titulo}</h3><p class="modal-sub">${sub}</p>${passos(l)}${fim ? `<p class="ajuda">${fim}</p>` : ""}<div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Fechar</button>${botao || ""}</div>`, { largo: true, semFoco: true });
   function guiaGoogle() {
+    const aqui = RG.conectadoAqui();
     guia("Como preparar o celular", "Uma vez só, no celular em que a pulseira está pareada.", [
+      `Instale o app <a href="${LOJA}" target="_blank" rel="noopener">Google Health</a>, entre com a sua conta Google e <b>crie o perfil até o fim</b>. Se ele perguntar o aparelho, escolha usar só o app. Conta do trabalho ou da escola não serve.`,
+      "No alto dele, à esquerda, toque em <b>Conexões</b> e em <b>Apps parceiros</b>. Sincronize com os seus apps de saúde e permita tudo.",
       "No <b>Samsung Health</b>, toque nos três pontos, em <b>Configurações</b> e em <b>Conexão Saúde</b> (Health Connect). Permita tudo.",
       "Ainda nas Configurações do Samsung Health, confira se está ligado o <b>consentimento para usar dados de saúde e bem-estar</b>. Sem ele, nada sai de lá.",
-      "Instale o app <b>Google Health</b> e entre com a sua conta Google. Se ele pedir um aparelho, escolha <b>Agora não</b>.",
-      "No Google Health, abra <b>Conexões</b>, <b>Apps parceiros</b>, e ligue o <b>Conexão Saúde</b> com tudo permitido.",
-      "Volte aqui, toque em <b>Conectar</b>, use a mesma conta Google e <b>marque todas as caixas</b> que ela mostrar."
-    ], "O Google avisa que não verificou o app, porque é um app de família e não de uma empresa. Se aparecer, toque em Avançado e siga. O Meu Controle só lê: não muda nem apaga nada no Google. <button class=\"link-acao\" data-acao=\"rel-guia-dono\">Quem cuida do app precisa ligar isso no Google uma vez</button>.", `<button class="btn primario" data-acao="rel-conectar">Conectar</button>`);
+      aqui ? "Quando os passos aparecerem no Google Health, volte aqui e toque em <b>Buscar</b>." : "Quando os passos aparecerem no Google Health, volte aqui, toque em <b>Conectar</b>, escolha a mesma conta e <b>marque todas as caixas</b>."
+    ], "No Android 13 ou mais antigo, instale antes o app Conexão Saúde, pela Play Store. O Google avisa que não verificou o app, porque é um app de família e não de uma empresa. Se aparecer, toque em Avançado e siga. O Meu Controle só lê: não muda nem apaga nada no Google. <button class=\"link-acao\" data-acao=\"rel-guia-dono\">Quem cuida do app precisa ligar isso no Google uma vez</button>.", aqui ? `<button class="btn primario" data-acao="rel-buscar">Buscar</button>` : `<button class="btn primario" data-acao="rel-conectar">Conectar</button>`);
   }
-  // o Google mostra uma caixa vazia por permissão: diz antes quais são e para que servem
+  // antes de abrir o Google: a conta certa e as caixas, que aparecem vazias, uma por permissão
   const CAIXAS = [["passos", "Atividade e condicionamento físico", "passos e atividades"], ["sono", "Sono", "horário, duração e fases"], ["batimentos", "Métricas de saúde e medições", "batimentos, oxigênio e peso"]];
   function antesDoGoogle() {
     RG.preparar();
-    UI.abrirModal(`<h3>Na tela do Google, marque todas as caixas</h3><p class="modal-sub">Elas aparecem vazias, e o que ficar sem marcar não chega aqui.</p>
+    UI.abrirModal(`<h3>Antes de abrir o Google</h3>
+      ${passos([`<b>Escolha a conta do app Google Health.</b> Ela precisa ter o perfil criado lá. <button class="link-acao" data-acao="rel-guia-google">Ainda não criei</button>`, "<b>Marque todas as caixas.</b> Elas aparecem vazias, e o que ficar sem marcar não chega aqui:"])}
       <ul class="rel-caixas">${CAIXAS.map((x) => `<li>${UI.svg(x[0])}<span><b>${x[1]}</b><small>${x[2]}</small></span></li>`).join("")}</ul>
       <p class="ajuda">O Meu Controle só lê: não muda nem apaga nada no Google.</p>
-      <div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Cancelar</button><button class="btn primario" data-acao="rel-consentir">Abrir o Google</button></div>`, { semFoco: true });
+      <div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Cancelar</button><button class="btn primario" data-acao="rel-consentir" data-conta="1">Abrir o Google</button></div>`, { semFoco: true });
   }
   function faltouMarcar(r) {
     const veio = oQueVeio(r);
@@ -288,14 +312,18 @@
     return !nao;
   }
   function buscar(consentir) {
-    if (!podeBuscar()) return;
+    if (!podeBuscar() || RG.estado.rodando) return;
     RG.comToque(consentir).then((r) => {
       if (!r) return;
       const avisa = consentir && r.sem.length && !UI.modalAberto(); // acabou de sair da tela do Google: mostra na hora
       App.salvar(avisa ? null : textoDaBusca(r), { semIntegracao: true });
       if (avisa) UI.aposVoltar(() => faltouMarcar(r));
     })
-      .catch((e) => { UI.toast(e.message); if (App.rota().secao === "relogio" || document.getElementById("sec-relogio")) App.renderizar(); });
+      .catch((e) => {
+        UI.toast(e.message);
+        if (App.rota().secao === "relogio" || document.getElementById("sec-relogio")) App.renderizar();
+        if (App.rota().secao === "relogio" && RG.semPerfil()) window.scrollTo(0, 0); // o que fazer está no alto
+      });
   }
 
   // ==================================================================
@@ -303,12 +331,13 @@
     titulo: "Relógio",
     render(d) {
       if (!R.emUso(d) && !RG.conectadoAqui()) return `<div class="pilha">${comeco(d)}</div>`;
+      if (!R.temDados(d)) return `<div class="pilha">${avisoPermissao(d)}${faltaNoCelular(d)}${cartaoConexao(d)}</div>`; // sem nenhum dia, vale dizer o que falta
       const hj = N.hoje(0), ult = R.ultimoDia(d), data = st.data || (R.dia(d, hj) || !ult ? hj : ult), x = R.dia(d, data) || {};
       st.visto = data;
       const aviso = avisoPermissao(d);
       if (aviso) RG.preparar(); // o toque em Liberar precisa abrir o Google na hora
       const acoes = RG.conectadoAqui() ? UI.botao("rel-buscar", "Buscar", { classe: "primario", icone: "sync" }) : UI.botao("rel-arquivo", "Abrir arquivo", { icone: "caixa" });
-      return UI.barraPagina(UI.navPeriodo("rel-dia", UI.diaLegivel(data), { data, hoje: data === hj ? "" : "Hoje", semProximo: data >= hj }), acoes) + aviso +
+      return UI.barraPagina(UI.navPeriodo("rel-dia", UI.diaLegivel(data), { data, hoje: data === hj ? "" : "Hoje", semProximo: data >= hj }), acoes) + faltaNoCelular(d) + aviso +
         `<div class="grid"><div class="c6">${numerosDoDia(d, data, x)}${noite(d, data, x)}${atividades(d)}</div><div class="c6">${graficos(d)}${cartaoConexao(d)}</div></div>
         <p class="ajuda">Relógios e pulseiras estimam: servem para acompanhar a tendência, não para diagnóstico.${x.ap ? ` Neste dia, medido por ${esc(x.ap)}.` : ""}</p>`;
     }
@@ -318,8 +347,9 @@
     "rel-periodo": (el) => { st.periodo = el.dataset.k; App.renderizar(); },
     "rel-todas": () => { st.todas = !st.todas; App.renderizar(); },
     "rel-conectar": () => { if (UI.modalAberto()) UI.fecharModal(); if (podeBuscar()) UI.aposVoltar(antesDoGoogle); },
-    "rel-consentir": () => { if (UI.modalAberto()) UI.fecharModal(); buscar(true); },
-    "rel-buscar": () => buscar(false),
+    "rel-consentir": (el) => { if (UI.modalAberto()) UI.fecharModal(); buscar(el && el.dataset && el.dataset.conta ? "conta" : true); },
+    "rel-buscar": () => { if (UI.modalAberto()) UI.fecharModal(); buscar(false); },
+    "rel-outra-conta": () => { if (!podeBuscar()) return; RG.desligar(); App.salvar(null, { semIntegracao: true }); antesDoGoogle(); },
     "rel-arquivo": abrirArquivo,
     "rel-guia-google": guiaGoogle, "rel-guia-arquivo": guiaArquivo, "rel-guia-dono": guiaDono,
     "rel-treino": (el) => App.comDesfazer("Entrou na tela Treino.", () => { R.virarTreino(App.dados(), el.dataset.data, el.dataset.k); }),

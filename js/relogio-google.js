@@ -15,6 +15,10 @@
  * O acesso que o Google dá a um app web vale 1 hora. Dentro dela o app
  * busca sozinho ao abrir; depois, um toque em "Buscar" renova.
  *
+ * O Google aceita o login de qualquer conta, mas só entrega dados de quem já
+ * criou o perfil no app Google Health. Sem perfil, todo pedido volta com
+ * ACCOUNT_NOT_LINKED, e a tela Relógio mostra o que fazer no celular.
+ *
  * Na tela do Google, cada permissão é uma caixa que a pessoa marca. Se ela
  * deixar alguma em branco, o resto vem, a tela Relógio diz o que ficou sem
  * permissão e, quando for liberado, esse dado traz o histórico inteiro.
@@ -42,6 +46,7 @@
 
   // ---------------------------------------------------------------------
   // login (precisa vir de um toque: o Google abre uma janelinha)
+  // consentir: true mostra as caixas de novo; "conta" também deixa escolher a conta
   // ---------------------------------------------------------------------
   let cliente = null, pedido = null;
   function pedirToken(consentir) {
@@ -53,14 +58,14 @@
           const p = pedido; pedido = null; if (!p) return;
           const dados = String((r && r.scope) || escopo).split(" ").filter((x) => x.indexOf(BASE) === 0);
           if (r && r.access_token && dados.length) {
-            gravarLocal(Object.assign(lerLocal(), { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, conectado: true, escopos: dados, falhas: {} }));
+            gravarLocal(Object.assign(lerLocal(), { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, conectado: true, escopos: dados, falhas: {}, semPerfil: false }));
             p.ok(r.access_token);
           } else p.erro(new Error(r && r.access_token ? "Nenhuma caixa foi marcada na tela do Google. Conecte de novo e marque todas." : "O acesso não foi autorizado."));
         },
         error_callback: (e) => { const p = pedido; pedido = null; if (p) p.erro(new Error(e && e.type === "popup_closed" ? "A janela do Google foi fechada antes de terminar." : e && e.type === "popup_failed_to_open" ? "O navegador bloqueou a janela do Google. Libere e tente de novo." : "Não consegui abrir o login do Google.")); }
       });
       pedido = { ok, erro };
-      cliente.requestAccessToken({ prompt: consentir ? "consent" : "" });
+      cliente.requestAccessToken({ prompt: consentir === "conta" ? "select_account consent" : consentir ? "consent" : "" });
     }));
   }
 
@@ -68,14 +73,16 @@
   // API
   // ---------------------------------------------------------------------
   function erroDe(status, j) {
-    const e = (j && j.error) || {}, t = JSON.stringify(e.details || "") + " " + (e.status || "") + " " + (e.message || ""), codigo = [status, e.status].filter(Boolean).join(" ");
+    const e = (j && j.error) || {}, t = JSON.stringify(e.details || "") + " " + (e.status || "") + " " + (e.message || "");
+    const motivo = (Array.isArray(e.details) ? e.details : []).map((x) => x && x.reason).filter(Boolean)[0], codigo = [status, motivo || e.status].filter(Boolean).join(" ");
     const [tipo, msg] = status === 401 ? ["expirou", "O acesso ao Google expirou. Toque em Buscar para renovar."]
       : /SERVICE_DISABLED|has not been used|it is disabled/i.test(t) ? ["desligada", "Falta ligar o Google Health no projeto do Google que o app usa. É uma vez só, por quem cuida do app."]
+      : status === 412 || /ACCOUNT_NOT_LINKED|FAILED_PRECONDITION/.test(t) ? ["semperfil", "A conta Google que você escolheu ainda não tem perfil no app Google Health."]
       : /SCOPE|insufficient authentication/i.test(t) ? ["permissao", "Faltou autorizar essa parte na tela do Google."]
       : status === 429 ? ["limite", "O Google pediu uma pausa. Tente de novo em alguns minutos."]
       : status >= 500 ? ["fora", "O Google Health não respondeu agora. Tente de novo mais tarde."]
       : status === 403 || status === 404 ? ["semconta", "O Google não liberou os dados. Abra o app Google Health no celular com esta mesma conta e tente de novo."]
-      : ["outro", "O Google Health respondeu com erro (" + codigo + ")."];
+      : ["outro", "O Google Health recusou o pedido (" + codigo + ")."];
     return Object.assign(new Error(msg), { status, tipo, codigo });
   }
   async function api(token, caminho, corpo) {
@@ -188,7 +195,7 @@
         else (await totais(token, q.tipo, ini, fim, q.janela || 90)).forEach((p) => { const v = q.ler(p, dias[p.data]); if (v) dia(p.data)[q.k] = v; });
         vieram.push(q.k);
       } catch (e) {
-        if (["expirou", "desligada", "rede", "limite"].indexOf(e.tipo) !== -1) { parou = e; break; }
+        if (["expirou", "desligada", "semperfil", "rede", "limite"].indexOf(e.tipo) !== -1) { parou = e; break; }
         falhas[q.k] = { t: e.tipo || "app", c: e.codigo || "", m: e.tipo ? e.message : "O app não entendeu a resposta do Google (" + String(e.message).slice(0, 80) + ")." };
       }
     }
@@ -204,7 +211,7 @@
     try {
       const r = await buscar(token, R.cfg(App().dados()), lerLocal(), (nome) => { if (nome !== st.passo) { st.passo = nome; avisar(); } });
       const d = App().dados(), c = R.cfg(d), ruins = Object.keys(r.falhas); let res = null; // os dados podem ter mudado enquanto buscava
-      gravarLocal(Object.assign(lerLocal(), { falhas: r.falhas }));
+      gravarLocal(Object.assign(lerLocal(), { semPerfil: r.parou ? r.parou.tipo === "semperfil" || semPerfil() : false, falhas: r.falhas }));
       if (r.vieram.length) {
         res = R.aplicar(d, r.dias, "google");
         r.vieram.forEach((k) => { c.buscas[k] = r.dias.reduce((m, x) => (x[k] != null && x.data > m ? x.data : m), c.buscas[k] || ""); });
@@ -221,10 +228,16 @@
       st.erro = e.message; st.tipoErro = e.tipo || ""; throw e;
     } finally { st.rodando = false; st.passo = ""; }
   }
+  // a conta não tem perfil no Google Health; fica guardado até uma busca dar certo
+  // (a 5.1.1 guardava só o código do erro, por dado)
+  function semPerfil() {
+    const s = lerLocal(), f = s.falhas || {};
+    return !!s.conectado && (!!s.semPerfil || Object.keys(f).some((k) => /FAILED_PRECONDITION/.test(f[k].c || "")));
+  }
   // itens que a pessoa quer trazer e o Google não liberou: a caixa ficou desmarcada
   function semPermissao(d) {
     const s = lerLocal(), c = R.cfg(d), f = s.falhas || {};
-    if (!s.conectado || d.demo) return [];
+    if (!s.conectado || d.demo || semPerfil()) return [];
     return Object.keys(R.ITENS).filter((i) => c.itens[i] && DADOS.some((q) => q.item === i && (!liberado(q, s) || (f[q.k] && f[q.k].t === "permissao"))));
   }
   // dados que falharam na última busca por outro motivo → [{ k, item, m }]
@@ -247,7 +260,7 @@
     if (t && passou(R.cfg(d), 30)) atualizar(t).then((r) => { if (r && !UI.modalAberto()) App().salvar(null, { semIntegracao: true }); else if (r) A.salvarDados(App().dados(), true); }).catch(() => avisar());
   }
   // faixa na tela Hoje quando o acesso venceu e já faz algumas horas
-  function precisaToque(d) { const c = R.cfg(d); return !d.demo && conectadoAqui() && !tokenValido() && c.lembrar !== false && passou(c, 240); }
+  function precisaToque(d) { const c = R.cfg(d); return !d.demo && conectadoAqui() && !semPerfil() && !tokenValido() && c.lembrar !== false && passou(c, 240); }
 
   function desligar() {
     const c = R.cfg(App().dados()), t = tokenValido();
@@ -261,5 +274,5 @@
   // deixa o login do Google carregado: a janela dele precisa abrir logo depois do toque
   function preparar() { AG.carregarGIS().catch(() => {}); }
 
-  global.RelogioGoogle = { ESCOPOS, configurado, conectadoAqui, tokenValido, pedirToken, buscar, atualizar, comToque, preparar, precisaToque, semPermissao, comFalha, desligar, estado: st, projeto: () => String(AG.idCliente()).split("-")[0] };
+  global.RelogioGoogle = { ESCOPOS, configurado, conectadoAqui, tokenValido, pedirToken, buscar, atualizar, comToque, preparar, precisaToque, semPerfil, semPermissao, comFalha, desligar, estado: st, projeto: () => String(AG.idCliente()).split("-")[0] };
 })(window);

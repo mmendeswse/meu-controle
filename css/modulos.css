@@ -178,7 +178,8 @@ body.camera-aberta { overflow: hidden; }
 
 /* relógio ou pulseira */
 .rel-intro { text-align: center; } .rel-intro > svg { width: 46px; height: 46px; margin: 4px auto 8px; color: var(--marca); } .rel-intro h2 { font-size: 21px; } .rel-intro p { max-width: 520px; margin: 8px auto 0; color: var(--texto-2); line-height: 1.5; } .rel-intro .ajuda { color: var(--dim); }
-.rel-op h2 { display: flex; align-items: center; gap: 10px; } .rel-op h2 svg { width: 22px; height: 22px; color: var(--marca); } .rel-op > p { color: var(--texto-2); line-height: 1.5; }
+.rel-op h2 { display: flex; align-items: center; gap: 10px; } .rel-op h2 svg { width: 22px; height: 22px; color: var(--marca); } .rel-op > p { color: var(--texto-2); line-height: 1.5; } .rel-falta h2 svg { color: var(--aviso-txt); } .rel-falta .passos-instalar { margin: 14px 0; } .rel-falta > .ajuda { margin-top: 12px; color: var(--dim); } .rel-falta + .grid { margin-top: 12px; }
+.btn.buscando svg { animation: gira 1s linear infinite; } .btn.buscando:disabled { opacity: .7; }
 .rel-num { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 22px; align-items: center; } .rel-num > .kvs:only-child { grid-column: 1 / -1; }
 .rel-passos { display: grid; justify-items: center; gap: 8px; } .rel-passos p { color: var(--texto-2); font-size: 14px; text-align: center; } .rel-passos .anel-centro b { display: block; font-size: 25px; line-height: 1.1; } .rel-passos .anel-centro small { font-size: 14px; font-weight: 500; color: var(--dim); }
 .rel-num .kv > b small { color: var(--dim); font-weight: 500; }
