@@ -23,10 +23,10 @@
   // o dia escolhido
   // ==================================================================
   function numerosDoDia(d, data, x) {
-    const passos = BE.doDia(d, "passos", data), meta = BE.metaDe(d, "passos"), min = BE.doDia(d, "minutosAtivos", data);
+    const passos = BE.doDia(d, "passos", data), meta = BE.metaDe(d, "passos"), min = BE.doDia(d, "minutosAtivos", data), dist = R.distancia(d, x, passos);
     const kv = (r, v, s) => `<div class="kv"><span>${r}</span><b>${v}${s ? ` <small>${s}</small>` : ""}</b></div>`;
     const l = [
-      x.metros ? kv("Distância", nf(x.metros / 1000, 1) + N.unid("km")) : "", min ? kv("Minutos ativos", nf(min)) : "", x.kcal ? kv("Gasto em atividade", nf(x.kcal) + N.unid("kcal")) : "",
+      dist ? kv(dist.parcial ? "Distância nas atividades" : "Distância", (dist.estimada ? "≈ " : "") + nf(dist.m / 1000, 1) + N.unid("km"), dist.estimada ? "pelos passos" : "") : "", min ? kv("Minutos ativos", nf(min)) : "", x.kcal ? kv("Gasto em atividade", nf(x.kcal) + N.unid("kcal")) : "",
       x.fc ? kv("Batimentos", `${x.fc.min} a ${x.fc.max}`, `média ${x.fc.med}`) : "", x.ox ? kv("Oxigênio", x.ox.med + "%", x.ox.min < x.ox.med ? `menor ${x.ox.min}%` : "") : "",
       x.estr ? kv("Estresse medido", x.estr.med, "de 100") : ""
     ].join("");
@@ -81,11 +81,36 @@
   // conexão
   // ==================================================================
   const inter = (id, r, ligado, s, dados) => window.Personalizar.interruptor(id, r, ligado, s, dados);
+  const NOMES = { passos: "passos", metros: "distância", kcal: "calorias", min: "minutos ativos", sono: "sono", fc: "batimentos", ox: "oxigênio", ativ: "atividades", peso: "peso", gord: "gordura corporal" };
+  const nomes = (itens) => N.alguns(itens.map((i) => (i === "peso" ? "peso" : i === "passos" ? "passos" : R.ITENS[i].r.toLowerCase())), 5);
+  // embaixo de cada item: o que ele traz ou, com o Google ligado, o que chegou de verdade
+  function comoVai(d, k) {
+    const o = R.ITENS[k], c = R.cfg(d);
+    if (!RG.conectadoAqui() || !c.itens[k] || !c.google) return o.s;
+    if (RG.semPermissao(d).indexOf(k) !== -1) return "Falta marcar esta permissão na tela do Google.";
+    const n = R.quantos(d, o.campos[0], 30);
+    if (!n) return k === "atividades" ? "Nenhuma nos últimos 30 dias." : k === "peso" ? o.s : "Nada chegou ainda. Veja se está liberado no Conexão Saúde, no celular.";
+    if (k === "atividades") return `${nf(n)} nos últimos 30 dias.`;
+    const falta = k === "passos" ? ["kcal", "min"].filter((x) => !R.quantos(d, x, 30)).map((x) => NOMES[x]) : [];
+    return `Chegou em ${n} dos últimos 30 dias.${falta.length ? ` Pelo arquivo, vêm também ${N.alguns(falta, 3)}.` : ""}`;
+  }
+  // alto da tela: falta permissão e o dado não chega por outro caminho (arquivo, outro aparelho)
+  function avisoPermissao(d) {
+    const sem = RG.semPermissao(d);
+    if (RG.estado.rodando || RG.estado.erro || !sem.some((i) => !R.quantos(d, R.ITENS[i].campos[0], 3))) return "";
+    return UI.faixa({ chave: "rel-permissao", icone: "alerta", cor: "var(--aviso-txt)", titulo: "Falta permissão para " + nomes(sem), texto: "A tela do Google mostra uma caixa para cada parte. Marque todas.", acoes: `<button class="btn pequeno" data-acao="rel-consentir">Liberar no Google</button>` });
+  }
   function situacao(d) {
     const c = R.cfg(d), e = RG.estado, aqui = RG.conectadoAqui(), caixa = (cl, ic, t, s, b) => `<div class="sy-status ${cl}"><span class="${ic === "sync" && !cl ? "sy-gira" : ""}">${UI.svg(ic)}</span><div><b>${t}</b>${s ? `<small>${s}</small>` : ""}${b || ""}</div></div>`;
     if (e.rodando) return caixa("", "sync", "Buscando os dados do relógio…", e.passo ? esc(e.passo) : "Leva alguns segundos.");
-    if (e.erro) return caixa("erro", "alerta", "Não consegui buscar", esc(e.erro), e.tipoErro === "desligada" ? `<button class="btn pequeno" data-acao="rel-guia-dono">Ver como ligar</button>` : e.tipoErro === "semconta" ? `<button class="btn pequeno" data-acao="rel-guia-google">Ver o passo a passo</button>` : "");
-    if (aqui) return caixa("ok", "ok", "Ligado à sua conta Google", `Última busca: ${quando(c.google)}.${e.falhas.length ? " Sem autorização para: " + esc(N.alguns(e.falhas.map((f) => R.ITENS[f.k].r.toLowerCase()), 4)) + "." : ""}`);
+    const liberar = `<button class="btn pequeno" data-acao="rel-consentir">Liberar no Google</button>`;
+    if (e.erro) return caixa("erro", "alerta", "Não consegui buscar", esc(e.erro), e.tipoErro === "desligada" ? `<button class="btn pequeno" data-acao="rel-guia-dono">Ver como ligar</button>` : e.tipoErro === "semconta" ? `<button class="btn pequeno" data-acao="rel-guia-google">Ver o passo a passo</button>` : e.tipoErro === "permissao" ? liberar : "");
+    if (aqui) {
+      const sem = App.rota().secao === "relogio" && avisoPermissao(d) ? [] : RG.semPermissao(d), ruins = RG.comFalha(d); // na tela Relógio o aviso já está no alto
+      return caixa("ok", "ok", "Ligado à sua conta Google", `Última busca: ${quando(c.google)}.`) +
+        (sem.length ? caixa("aviso", "alerta", "Falta permissão para " + nomes(sem), "A tela do Google mostra uma caixa para cada parte. Marque todas.", liberar) : "") +
+        (ruins.length ? caixa("aviso", "alerta", "Não veio: " + N.alguns(ruins.map((f) => NOMES[f.k]), 4), esc(ruins[0].m)) : "");
+    }
     if (c.ligado) return caixa("", "pulseira", "Ligado em outro aparelho seu", "Os dados chegam aqui pela sincronização. Para buscar também por este aparelho, conecte.");
     if (c.arquivo) return caixa("", "pulseira", "Dados trazidos por arquivo", `Último arquivo: ${quando(c.arquivo)}. Vai até ${UI.dataBR(c.ate)}.`);
     return "";
@@ -94,10 +119,11 @@
     const c = R.cfg(d), aqui = RG.conectadoAqui(), tem = R.temDados(d), ap = c.aparelhos.slice(0, 6);
     return UI.card({ titulo: "Relógio ou pulseira", sub: "passos, sono, batimentos e atividades", id: "sec-relogio", corpo: `${situacao(d)}
       <div class="botoes-linha">${aqui ? `<button class="btn primario" data-acao="rel-buscar">${UI.svg("sync")}Buscar agora</button>` : `<button class="btn primario" data-acao="rel-conectar">Conectar com o Google</button>`}<button class="btn" data-acao="rel-arquivo">Abrir arquivo do Samsung Health</button></div>
-      <p class="ajuda">${`<button class="link-acao" data-acao="rel-guia-google">Como preparar o celular</button> e <button class="link-acao" data-acao="rel-guia-arquivo">como baixar o arquivo</button>.`}</p>
+      <p class="ajuda">O Samsung Health não manda para o Google as calorias e os minutos ativos do dia. Eles só vêm pelo arquivo.</p>
+      <p class="ajuda">Veja <button class="link-acao" data-acao="rel-guia-google">como preparar o celular</button> e <button class="link-acao" data-acao="rel-guia-arquivo">como baixar o arquivo</button>.</p>
       ${ap.length ? `<span class="ap-rot">Aparelhos</span><div class="kvs">${ap.map((a) => `<div class="kv"><span>${esc(a.nome)}</span><b>${a.de === a.ate ? UI.dataBR(a.de) : `${UI.dataBR(a.de)} a ${UI.dataBR(a.ate)}`}</b></div>`).join("")}</div>` : ""}
       <details class="dobra"${st.opcoes ? " open" : ""}><summary>O que trazer e opções${UI.svg("baixo")}</summary><div class="lista-interruptores">
-        ${Object.keys(R.ITENS).map((k) => inter("rel_" + k, R.ITENS[k].r, c.itens[k], R.ITENS[k].s, `data-mudar="rel-item" data-k="${k}"`)).join("")}
+        ${Object.keys(R.ITENS).map((k) => inter("rel_" + k, R.ITENS[k].r, c.itens[k], comoVai(d, k), `data-mudar="rel-item" data-k="${k}"`)).join("")}
         ${window.Areas.area(d, "academia") ? inter("rel_contar", "Contar atividades como treino sozinho", c.contar, `As que passarem de ${c.minimo} minutos entram na tela Treino.`, 'data-mudar="rel-opcao" data-k="contar"') : ""}
         ${aqui ? inter("rel_lembrar", "Avisar na tela Hoje", c.lembrar !== false, "Quando o Google pedir um toque para atualizar.", 'data-mudar="rel-opcao" data-k="lembrar"') : ""}</div>
         ${tem || aqui ? `<div class="botoes-linha">${aqui ? `<button class="btn pequeno" data-acao="rel-desconectar">Desconectar do Google</button>` : ""}${tem ? `<button class="btn pequeno perigo" data-acao="rel-apagar">Apagar o que veio do relógio</button>` : ""}</div>` : ""}</details>` });
@@ -115,8 +141,8 @@
     return `<section class="card rel-intro">${UI.svg("pulseira")}<h2>O que o relógio mede, aqui dentro</h2><p>Passos, sono, batimentos, oxigênio e atividades completam o que você não anotou. Se você anotar, vale o seu número.</p>
         <p class="ajuda">Serve para o que usa o Samsung Health, como Galaxy Fit e Galaxy Watch. Trocou de relógio? Continua igual.</p></section>
       ${RG.estado.erro || RG.estado.rodando ? `<section class="card" id="sec-relogio">${situacao(d)}</section>` : ""}
-      <div class="grid"><div class="c6">${op("sync", "Pela conta Google", "Atualiza ao abrir o app, no celular e no computador. Precisa do app Google Health no celular, e os dados passam pela sua conta Google.", "rel-conectar", "Conectar", "rel-guia-google", "Como preparar o celular")}</div>
-      <div class="c6">${op("caixa", "Por arquivo", "Traz o histórico inteiro do Samsung Health. Nada sai do aparelho, mas você repete quando quiser atualizar.", "rel-arquivo", "Abrir arquivo", "rel-guia-arquivo", "Como baixar o arquivo")}</div></div>`;
+      <div class="grid"><div class="c6">${op("sync", "Pela conta Google", "Atualiza ao abrir o app, no celular e no computador, com passos, sono, batimentos, oxigênio e atividades. Precisa do app Google Health no celular, e os dados passam pela sua conta Google.", "rel-conectar", "Conectar", "rel-guia-google", "Como preparar o celular")}</div>
+      <div class="c6">${op("caixa", "Por arquivo", "Traz o histórico inteiro do Samsung Health, também com calorias, minutos ativos e nota do sono. Nada sai do aparelho, mas você repete quando quiser atualizar.", "rel-arquivo", "Abrir arquivo", "rel-guia-arquivo", "Como baixar o arquivo")}</div></div>`;
   }
 
   // ==================================================================
@@ -130,8 +156,23 @@
       "Ainda nas Configurações do Samsung Health, confira se está ligado o <b>consentimento para usar dados de saúde e bem-estar</b>. Sem ele, nada sai de lá.",
       "Instale o app <b>Google Health</b> e entre com a sua conta Google. Se ele pedir um aparelho, escolha <b>Agora não</b>.",
       "No Google Health, abra <b>Conexões</b>, <b>Apps parceiros</b>, e ligue o <b>Conexão Saúde</b> com tudo permitido.",
-      "Volte aqui, toque em <b>Conectar</b> e use a mesma conta Google."
+      "Volte aqui, toque em <b>Conectar</b>, use a mesma conta Google e <b>marque todas as caixas</b> que ela mostrar."
     ], "O Google avisa que não verificou o app, porque é um app de família e não de uma empresa. Se aparecer, toque em Avançado e siga. O Meu Controle só lê: não muda nem apaga nada no Google. <button class=\"link-acao\" data-acao=\"rel-guia-dono\">Quem cuida do app precisa ligar isso no Google uma vez</button>.", `<button class="btn primario" data-acao="rel-conectar">Conectar</button>`);
+  }
+  // o Google mostra uma caixa vazia por permissão: diz antes quais são e para que servem
+  const CAIXAS = [["passos", "Atividade e condicionamento físico", "passos e atividades"], ["sono", "Sono", "horário, duração e fases"], ["batimentos", "Métricas de saúde e medições", "batimentos, oxigênio e peso"]];
+  function antesDoGoogle() {
+    RG.preparar();
+    UI.abrirModal(`<h3>Na tela do Google, marque todas as caixas</h3><p class="modal-sub">Elas aparecem vazias, e o que ficar sem marcar não chega aqui.</p>
+      <ul class="rel-caixas">${CAIXAS.map((x) => `<li>${UI.svg(x[0])}<span><b>${x[1]}</b><small>${x[2]}</small></span></li>`).join("")}</ul>
+      <p class="ajuda">O Meu Controle só lê: não muda nem apaga nada no Google.</p>
+      <div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Cancelar</button><button class="btn primario" data-acao="rel-consentir">Abrir o Google</button></div>`, { semFoco: true });
+  }
+  function faltouMarcar(r) {
+    const veio = oQueVeio(r);
+    UI.abrirModal(`<h3>Faltou marcar uma parte</h3><p class="modal-sub">Sem permissão do Google para <b>${nomes(r.sem)}</b>.${veio.length ? ` O resto veio: ${N.alguns(veio, 5)}.` : ""}</p>
+      <p class="ajuda">Toque em Liberar no Google e marque todas as caixas. Se não quiser trazer essa parte, desligue em O que trazer e opções.</p>
+      <div class="modal-acoes"><button class="btn" data-acao="fechar-modal">Agora não</button><button class="btn primario" data-acao="rel-consentir">Liberar no Google</button></div>`, { semFoco: true });
   }
   function guiaArquivo() {
     guia("Como baixar o arquivo", "O Samsung Health gera uma pasta com tudo o que tem de você.", [
@@ -234,16 +275,26 @@
     return UI.faixa({ chave: "faixa-relogio", icone: "pulseira", cor: "var(--c-bem)", titulo: "Atualizar o relógio", texto: `Última busca: ${quando(c.google)}`, acoes: `<button class="btn pequeno" data-acao="rel-buscar">Buscar</button>` });
   }
 
+  const oQueVeio = (r) => [r.passos ? "passos" : "", r.sono ? plural(r.sono, "noite", "noites") : "", r.fc ? "batimentos" : "", r.ox ? "oxigênio" : "", r.ativ ? plural(r.ativ, "atividade", "atividades") : "", r.peso ? "peso" : ""].filter(Boolean);
   function textoDaBusca(r) {
     if (!r) return "";
-    if (!r.dias) return "A conta Google ainda não tem dados do relógio. Veja como preparar o celular.";
-    const p = [r.passos ? "passos" : "", r.sono ? plural(r.sono, "noite", "noites") : "", r.fc ? "batimentos" : "", r.ox ? "oxigênio" : "", r.ativ ? plural(r.ativ, "atividade", "atividades") : ""].filter(Boolean);
-    return `Relógio atualizado: ${N.alguns(p, 5)}.` + (r.treinos ? ` ${plural(r.treinos, "atividade virou treino", "atividades viraram treino")}.` : "");
+    const sem = r.sem && r.sem.length ? ` Falta permissão para ${nomes(r.sem)}.` : "";
+    if (!r.dias) return sem ? "Nada chegou." + sem : "A conta Google ainda não tem dados do relógio. Veja como preparar o celular.";
+    return `Relógio atualizado: ${N.alguns(oQueVeio(r), 5)}.` + sem + (r.treinos ? ` ${plural(r.treinos, "atividade virou treino", "atividades viraram treino")}.` : "");
+  }
+  function podeBuscar() {
+    const nao = !RG.configurado() ? "O login do Google ainda não foi configurado neste app." : App.dados().demo ? "Com os dados de exemplo, a conexão fica desligada. Comece com os seus dados primeiro." : "";
+    if (nao) UI.toast(nao);
+    return !nao;
   }
   function buscar(consentir) {
-    if (!RG.configurado()) { UI.toast("O login do Google ainda não foi configurado neste app."); return; }
-    if (App.dados().demo) { UI.toast("Com os dados de exemplo, a conexão fica desligada. Comece com os seus dados primeiro."); return; }
-    RG.comToque(consentir).then((r) => { if (!r) return; App.salvar(textoDaBusca(r), { semIntegracao: true }); })
+    if (!podeBuscar()) return;
+    RG.comToque(consentir).then((r) => {
+      if (!r) return;
+      const avisa = consentir && r.sem.length && !UI.modalAberto(); // acabou de sair da tela do Google: mostra na hora
+      App.salvar(avisa ? null : textoDaBusca(r), { semIntegracao: true });
+      if (avisa) UI.aposVoltar(() => faltouMarcar(r));
+    })
       .catch((e) => { UI.toast(e.message); if (App.rota().secao === "relogio" || document.getElementById("sec-relogio")) App.renderizar(); });
   }
 
@@ -254,8 +305,10 @@
       if (!R.emUso(d) && !RG.conectadoAqui()) return `<div class="pilha">${comeco(d)}</div>`;
       const hj = N.hoje(0), ult = R.ultimoDia(d), data = st.data || (R.dia(d, hj) || !ult ? hj : ult), x = R.dia(d, data) || {};
       st.visto = data;
+      const aviso = avisoPermissao(d);
+      if (aviso) RG.preparar(); // o toque em Liberar precisa abrir o Google na hora
       const acoes = RG.conectadoAqui() ? UI.botao("rel-buscar", "Buscar", { classe: "primario", icone: "sync" }) : UI.botao("rel-arquivo", "Abrir arquivo", { icone: "caixa" });
-      return UI.barraPagina(UI.navPeriodo("rel-dia", UI.diaLegivel(data), { data, hoje: data === hj ? "" : "Hoje", semProximo: data >= hj }), acoes) +
+      return UI.barraPagina(UI.navPeriodo("rel-dia", UI.diaLegivel(data), { data, hoje: data === hj ? "" : "Hoje", semProximo: data >= hj }), acoes) + aviso +
         `<div class="grid"><div class="c6">${numerosDoDia(d, data, x)}${noite(d, data, x)}${atividades(d)}</div><div class="c6">${graficos(d)}${cartaoConexao(d)}</div></div>
         <p class="ajuda">Relógios e pulseiras estimam: servem para acompanhar a tendência, não para diagnóstico.${x.ap ? ` Neste dia, medido por ${esc(x.ap)}.` : ""}</p>`;
     }
@@ -264,7 +317,8 @@
     "rel-dia": (el) => { const hj = N.hoje(0), atual = st.visto || hj, v = el.dataset.hoje ? hj : N.addDias(atual, Number(el.dataset.delta)); st.data = v > hj ? hj : v; App.renderizar(); },
     "rel-periodo": (el) => { st.periodo = el.dataset.k; App.renderizar(); },
     "rel-todas": () => { st.todas = !st.todas; App.renderizar(); },
-    "rel-conectar": () => { if (UI.modalAberto()) UI.fecharModal(); buscar(true); },
+    "rel-conectar": () => { if (UI.modalAberto()) UI.fecharModal(); if (podeBuscar()) UI.aposVoltar(antesDoGoogle); },
+    "rel-consentir": () => { if (UI.modalAberto()) UI.fecharModal(); buscar(true); },
     "rel-buscar": () => buscar(false),
     "rel-arquivo": abrirArquivo,
     "rel-guia-google": guiaGoogle, "rel-guia-arquivo": guiaArquivo, "rel-guia-dono": guiaDono,

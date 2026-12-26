@@ -31,7 +31,7 @@
   const N = window.Nucleo;
   const UI = window.UI;
 
-  const VERSAO_APP = "5.1.0";
+  const VERSAO_APP = "5.1.1";
   let DADOS = null;
   let ROTA = { secao: "dashboard", param: null };
   const PAGINAS = {};

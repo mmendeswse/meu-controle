@@ -1,10 +1,10 @@
 /* Service worker: deixa o app abrir sem internet.
    Arquivos do app: cache primeiro. A página: rede primeiro, com espera curta, e cai
    na cópia guardada. Ao mudar a versão, troque CACHE e V (igual ao ?v= do index.html). */
-const CACHE = "meu-controle-v29";
+const CACHE = "meu-controle-v30";
 // a imagem do avatar escolhido (quando é um endereço) — o próprio app guarda aqui
 const CACHE_IMG = "meu-controle-avatar";
-const V = "?v=5.1.0";
+const V = "?v=5.1.1";
 const MODULOS = ["nucleo", "armazenamento", "demo", "alimentacao", "taco", "compras", "fitness", "bemestar", "saude", "relogio", "relogio-arquivo", "metas", "insights", "conquistas", "relatorios", "cores", "graficos", "ui", "morfar", "app", "imagens", "personalizar", "areas", "instalar", "backup", "lembretes", "avatar", "primeiro-uso", "tutorial", "trava", "sync", "agenda", "relogio-google", "ux", "navegacao", "busca", "ajuda", "calculadora", "descanso", "fotos", "produtos", "camera", "escanear", "deslizar", "mercado", "sugestoes", "toque", "completar", "formularios", "formularios-comida", "formularios-bem", "formularios-saude", "entender", "registrar", "pdf", "consulta", "retrospectiva", "paginas/dashboard", "paginas/alimentacao", "paginas/compras", "paginas/academia", "paginas/bemestar", "paginas/saude", "paginas/relogio", "paginas/evolucao", "paginas/metas", "paginas/relatorios", "paginas/configuracoes", "atualizacao"];
 const ARQUIVOS = [
   "./", "./index.html", "./css/base.css" + V, "./css/componentes.css" + V, "./css/telas.css" + V, "./css/modulos.css" + V, "./assets/fonts/gabarito.woff2", "./manifest.json", "./favicon.svg", "./favicon-32.png",

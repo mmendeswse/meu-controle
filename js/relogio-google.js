@@ -15,6 +15,10 @@
  * O acesso que o Google dá a um app web vale 1 hora. Dentro dela o app
  * busca sozinho ao abrir; depois, um toque em "Buscar" renova.
  *
+ * Na tela do Google, cada permissão é uma caixa que a pessoa marca. Se ela
+ * deixar alguma em branco, o resto vem, a tela Relógio diz o que ficou sem
+ * permissão e, quando for liberado, esse dado traz o histórico inteiro.
+ *
  * Quem cuida do app liga a API uma vez no projeto do Google; os passos
  * estão em guiaDono().
  * -----------------------------------------------------------------------
@@ -27,8 +31,8 @@
   const API = "https://health.googleapis.com/v4/users/me/dataTypes/", CHAVE = "meuControle:relogio"; // o acesso é só deste aparelho
   const BASE = "https://www.googleapis.com/auth/googlehealth.";
   const ESCOPOS = { atividade: BASE + "activity_and_fitness.readonly", sono: BASE + "sleep.readonly", medidas: BASE + "health_metrics_and_measurements.readonly" };
-  const PRIMEIRA = 90; // dias que a primeira busca olha para trás
-  const st = { rodando: false, erro: null, tipoErro: "", falhas: [], passo: "" };
+  const PRIMEIRA = 90; // dias que a primeira busca de cada dado olha para trás
+  const st = { rodando: false, erro: null, tipoErro: "", passo: "" };
 
   function lerLocal() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; } }
   function gravarLocal(s) { try { localStorage.setItem(CHAVE, JSON.stringify(s)); } catch (e) { /* ignora */ } }
@@ -49,9 +53,9 @@
           const p = pedido; pedido = null; if (!p) return;
           const dados = String((r && r.scope) || escopo).split(" ").filter((x) => x.indexOf(BASE) === 0);
           if (r && r.access_token && dados.length) {
-            gravarLocal(Object.assign(lerLocal(), { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, conectado: true, escopos: dados }));
+            gravarLocal(Object.assign(lerLocal(), { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, conectado: true, escopos: dados, falhas: {} }));
             p.ok(r.access_token);
-          } else p.erro(new Error(r && r.access_token ? "Marque as caixas de sono, atividade e medidas na tela do Google." : "O acesso não foi autorizado."));
+          } else p.erro(new Error(r && r.access_token ? "Nenhuma caixa foi marcada na tela do Google. Conecte de novo e marque todas." : "O acesso não foi autorizado."));
         },
         error_callback: (e) => { const p = pedido; pedido = null; if (p) p.erro(new Error(e && e.type === "popup_closed" ? "A janela do Google foi fechada antes de terminar." : e && e.type === "popup_failed_to_open" ? "O navegador bloqueou a janela do Google. Libere e tente de novo." : "Não consegui abrir o login do Google.")); }
       });
@@ -64,15 +68,15 @@
   // API
   // ---------------------------------------------------------------------
   function erroDe(status, j) {
-    const e = (j && j.error) || {}, t = JSON.stringify(e.details || "") + " " + (e.status || "") + " " + (e.message || "");
+    const e = (j && j.error) || {}, t = JSON.stringify(e.details || "") + " " + (e.status || "") + " " + (e.message || ""), codigo = [status, e.status].filter(Boolean).join(" ");
     const [tipo, msg] = status === 401 ? ["expirou", "O acesso ao Google expirou. Toque em Buscar para renovar."]
       : /SERVICE_DISABLED|has not been used|it is disabled/i.test(t) ? ["desligada", "Falta ligar o Google Health no projeto do Google que o app usa. É uma vez só, por quem cuida do app."]
       : /SCOPE|insufficient authentication/i.test(t) ? ["permissao", "Faltou autorizar essa parte na tela do Google."]
       : status === 429 ? ["limite", "O Google pediu uma pausa. Tente de novo em alguns minutos."]
       : status >= 500 ? ["fora", "O Google Health não respondeu agora. Tente de novo mais tarde."]
       : status === 403 || status === 404 ? ["semconta", "O Google não liberou os dados. Abra o app Google Health no celular com esta mesma conta e tente de novo."]
-      : ["outro", "O Google Health respondeu com erro " + status + "."];
-    return Object.assign(new Error(msg), { status, tipo });
+      : ["outro", "O Google Health respondeu com erro (" + codigo + ")."];
+    return Object.assign(new Error(msg), { status, tipo, codigo });
   }
   async function api(token, caminho, corpo) {
     let r;
@@ -120,73 +124,113 @@
     return { data: R.diaDe(ini, dif), a: R.atividade({ fonte: "google", codigo: e.exerciseType, nome: e.displayName, ini: R.horaDe(ini, dif), min, m: Number(m.distanceMillimeters) / 1000 || null, kcal: Number(m.caloriesKcal) || null, fc: Number(m.averageHeartRateBeatsPerMinute) || null }) };
   }
 
-  // tudo o que a pessoa escolheu trazer, de ini a fim → { dias, falhas }
-  async function buscar(token, itens, ini, fim, passo) {
-    const dias = {}, dia = (x) => dias[x] || (dias[x] = { data: x }), falhas = [], depois = N.addDias(fim, 1);
-    // um dado que falhar não impede os outros; sem acesso ou sem internet, para tudo
-    const tentar = async (k, fn) => {
-      if (!itens[k]) return;
-      if (passo) passo(R.ITENS[k].r);
-      try { await fn(); } catch (e) { if (["expirou", "desligada", "rede", "limite", "fora"].indexOf(e.tipo) !== -1 || !e.tipo) throw e; falhas.push({ k, tipo: e.tipo, msg: e.message }); }
-    };
-    await tentar("passos", async () => {
-      (await totais(token, "steps", ini, fim, 90)).forEach((p) => { const v = R.inteiro(p.steps && p.steps.countSum); if (v) dia(p.data).passos = v; });
-      (await totais(token, "distance", ini, fim, 90)).forEach((p) => { const v = R.inteiro(Number(p.distance && p.distance.millimetersSum) / 1000); if (v) dia(p.data).metros = v; });
-      (await totais(token, "active-energy-burned", ini, fim, 90)).forEach((p) => { const v = R.inteiro(p.activeEnergyBurned && p.activeEnergyBurned.kcalSum); if (v) dia(p.data).kcal = v; });
-    });
-    await tentar("sono", async () => {
-      const l = (await listar(token, "sleep", `sleep.interval.civil_end_time >= "${ini}" AND sleep.interval.civil_end_time < "${depois}"`, 25)).filter((p) => p.sleep), noites = R.montarNoites(l.map((p) => sessaoDeSono(p.sleep)));
+  // ---------------------------------------------------------------------
+  // os dados: de que item fazem parte, que permissão pedem e como ler.
+  // Com "tipo", o Google já devolve o total de cada dia; senão, "buscar" lê os
+  // registros um a um. Os dois gravam em dias. "janela" é o máximo de dias por pedido.
+  // ---------------------------------------------------------------------
+  const DADOS = [
+    { k: "passos", item: "passos", escopo: "atividade", tipo: "steps", ler: (p) => R.inteiro(p.steps && p.steps.countSum) },
+    { k: "metros", item: "passos", escopo: "atividade", tipo: "distance", ler: (p) => R.inteiro(Number(p.distance && p.distance.millimetersSum) / 1000) },
+    { k: "kcal", item: "passos", escopo: "atividade", tipo: "active-energy-burned", ler: (p) => R.inteiro(p.activeEnergyBurned && p.activeEnergyBurned.kcalSum) },
+    { k: "min", item: "passos", escopo: "atividade", tipo: "active-minutes", janela: 14, volta: 13, // só a parte moderada e a intensa, como nas recomendações de saúde. O Samsung Health não manda
+      ler: (p) => N.soma(((p.activeMinutes || {}).activeMinutesRollupByActivityLevel || []).filter((x) => x.activityLevel === "MODERATE" || x.activityLevel === "VIGOROUS"), (x) => Number(x.activeMinutesSum) || 0) },
+    { k: "sono", item: "sono", escopo: "sono", buscar: async (token, ini, fim, dia) => {
+      const l = (await listar(token, "sleep", `sleep.interval.civil_end_time >= "${ini}" AND sleep.interval.civil_end_time < "${N.addDias(fim, 1)}"`, 25)).filter((p) => p.sleep), noites = R.montarNoites(l.map((p) => sessaoDeSono(p.sleep)));
       Object.keys(noites).forEach((data) => { dia(data).sono = noites[data]; });
-      l.forEach((p) => { const s = sessaoDeSono(p.sleep), data = R.diaDe(s.fim, s.dif), n = aparelho(p); if (n && dias[data]) dias[data].ap = n; });
-    });
-    await tentar("batimentos", async () => (await totais(token, "heart-rate", ini, fim, 14)).forEach((p) => { const h = p.heartRate; if (h && h.beatsPerMinuteAvg) dia(p.data).fc = { min: R.inteiro(h.beatsPerMinuteMin), med: R.inteiro(h.beatsPerMinuteAvg), max: R.inteiro(h.beatsPerMinuteMax) }; }));
-    await tentar("oxigenio", async () => {
+      l.forEach((p) => { const s = sessaoDeSono(p.sleep), data = R.diaDe(s.fim, s.dif), n = aparelho(p); if (n && noites[data]) dia(data).ap = n; });
+    } },
+    { k: "fc", item: "batimentos", escopo: "medidas", tipo: "heart-rate", janela: 14,
+      ler: (p) => { const h = p.heartRate; return h && h.beatsPerMinuteAvg ? { min: R.inteiro(h.beatsPerMinuteMin), med: R.inteiro(h.beatsPerMinuteAvg), max: R.inteiro(h.beatsPerMinuteMax) } : null; } },
+    { k: "ox", item: "oxigenio", escopo: "medidas", buscar: async (token, ini, fim, dia) => {
       // uma noite pode ter centenas de medidas: na primeira vez, só as duas últimas semanas
       const de = N.addDias(fim, -13) > ini ? N.addDias(fim, -13) : ini, m = {};
-      (await listar(token, "oxygen-saturation", `oxygen_saturation.sample_time.civil_time >= "${de}" AND oxygen_saturation.sample_time.civil_time < "${depois}"`, 10000)).forEach((p) => {
+      (await listar(token, "oxygen-saturation", `oxygen_saturation.sample_time.civil_time >= "${de}" AND oxygen_saturation.sample_time.civil_time < "${N.addDias(fim, 1)}"`, 10000)).forEach((p) => {
         const o = p.oxygenSaturation || {}, t = o.sampleTime || {}, v = Number(o.percentage), data = isoDe(t.civilTime) || (t.physicalTime ? R.diaDe(Date.parse(t.physicalTime), segundos(t.utcOffset) / 60) : "");
         if (!data || !(v >= 50 && v <= 100)) return;
         const x = m[data] || (m[data] = { n: 0, soma: 0, min: 100 }); x.n++; x.soma += v; if (v < x.min) x.min = v;
       });
       Object.keys(m).forEach((data) => { dia(data).ox = { min: Math.round(m[data].min), med: Math.round(m[data].soma / m[data].n) }; });
-    });
-    await tentar("atividades", async () => (await listar(token, "exercise", `exercise.interval.civil_start_time >= "${ini}" AND exercise.interval.civil_start_time < "${depois}"`, 25)).forEach((p) => {
-      if (!p.exercise) return;
-      const x = umaAtividade(p.exercise), n = aparelho(p);
-      dia(x.data).ativ = R.juntarAtividades(dia(x.data).ativ, [x.a]);
-      if (n && !dias[x.data].ap) dias[x.data].ap = n;
-    }));
-    await tentar("peso", async () => {
-      (await totais(token, "weight", ini, fim, 90)).forEach((p) => { const v = Number(p.weight && p.weight.weightGramsAvg) / 1000; if (v >= 20 && v <= 400) dia(p.data).peso = N.arred(v, 1); });
-      (await totais(token, "body-fat", ini, fim, 90)).forEach((p) => { const v = Number(p.bodyFat && p.bodyFat.bodyFatPercentageAvg); if (v > 2 && v < 70 && dias[p.data] && dias[p.data].peso) dias[p.data].gord = N.arred(v, 1); });
-    });
-    return { dias: Object.keys(dias).sort().map((k) => dias[k]), falhas };
+    } },
+    { k: "ativ", item: "atividades", escopo: "atividade", buscar: async (token, ini, fim, dia) => {
+      (await listar(token, "exercise", `exercise.interval.civil_start_time >= "${ini}" AND exercise.interval.civil_start_time < "${N.addDias(fim, 1)}"`, 25)).forEach((p) => {
+        if (!p.exercise) return;
+        const x = umaAtividade(p.exercise), n = aparelho(p), o = dia(x.data);
+        o.ativ = R.juntarAtividades(o.ativ, [x.a]);
+        if (n && !o.ap) o.ap = n;
+      });
+    } },
+    { k: "peso", item: "peso", escopo: "medidas", tipo: "weight", ler: (p) => { const v = Number(p.weight && p.weight.weightGramsAvg) / 1000; return v >= 20 && v <= 400 ? N.arred(v, 1) : null; } },
+    { k: "gord", item: "peso", escopo: "medidas", tipo: "body-fat", ler: (p, o) => { const v = Number(p.bodyFat && p.bodyFat.bodyFatPercentageAvg); return v > 2 && v < 70 && o && o.peso ? N.arred(v, 1) : null; } }
+  ];
+  const liberado = (q, s) => !s.escopos || s.escopos.indexOf(ESCOPOS[q.escopo]) !== -1;
+
+  // De onde começar cada dado. c.buscas guarda o último dia que veio com ele:
+  // volta 3 dias dali, porque o relógio costuma mandar uma parte com atraso.
+  // Nunca buscado (permissão nova, item ligado agora): 90 dias. Buscado e vazio: 30,
+  // para pegar o que o celular mandar quando a pessoa liberar no Conexão Saúde.
+  function desde(c, q) {
+    const hj = N.hoje(0), limite = N.addDias(hj, -PRIMEIRA), u = c.buscas[q.k];
+    if (u === undefined) return limite;
+    const v = u ? N.addDias(u > hj ? hj : u, -3) : N.addDias(hj, -(q.volta || 30));
+    return v < limite ? limite : v;
+  }
+  // tudo o que a pessoa escolheu e o Google liberou → { dias, vieram, falhas, parou }
+  // Um dado que falhar não impede os outros; sem acesso ou sem internet, para ali.
+  async function buscar(token, c, s, passo) {
+    const dias = {}, dia = (x) => dias[x] || (dias[x] = { data: x }), fim = N.hoje(0), vieram = [], falhas = {}; let parou = null;
+    for (const q of DADOS) {
+      if (!c.itens[q.item] || !liberado(q, s)) continue;
+      if (passo) passo(R.ITENS[q.item].r);
+      try {
+        const ini = desde(c, q);
+        if (q.buscar) await q.buscar(token, ini, fim, dia);
+        else (await totais(token, q.tipo, ini, fim, q.janela || 90)).forEach((p) => { const v = q.ler(p, dias[p.data]); if (v) dia(p.data)[q.k] = v; });
+        vieram.push(q.k);
+      } catch (e) {
+        if (["expirou", "desligada", "rede", "limite"].indexOf(e.tipo) !== -1) { parou = e; break; }
+        falhas[q.k] = { t: e.tipo || "app", c: e.codigo || "", m: e.tipo ? e.message : "O app não entendeu a resposta do Google (" + String(e.message).slice(0, 80) + ")." };
+      }
+    }
+    return { dias: Object.keys(dias).sort().map((k) => dias[k]), vieram, falhas, parou };
   }
 
   // ---------------------------------------------------------------------
   // buscar e guardar
   // ---------------------------------------------------------------------
-  // refaz os últimos dias: o relógio costuma mandar uma parte com atraso
-  function desde(c) {
-    const hj = N.hoje(0), limite = N.addDias(hj, -PRIMEIRA);
-    if (!c.google) return limite;
-    const v = N.addDias(N.isoLocal(new Date(c.google)), -3);
-    return v < limite ? limite : v > hj ? N.addDias(hj, -3) : v;
-  }
   async function atualizar(token) {
     if (st.rodando) return null;
-    const d = App().dados(), c = R.cfg(d);
     st.rodando = true; st.erro = null; st.tipoErro = ""; st.passo = ""; avisar();
     try {
-      const r = await buscar(token, c.itens, desde(c), N.hoje(0), (nome) => { st.passo = nome; avisar(); });
-      const agora = App().dados(), ca = R.cfg(agora), res = R.aplicar(agora, r.dias, "google"); // os dados podem ter mudado enquanto buscava
-      ca.ligado = true; ca.google = new Date().toISOString(); st.falhas = r.falhas;
-      res.falhas = r.falhas;
+      const r = await buscar(token, R.cfg(App().dados()), lerLocal(), (nome) => { if (nome !== st.passo) { st.passo = nome; avisar(); } });
+      const d = App().dados(), c = R.cfg(d), ruins = Object.keys(r.falhas); let res = null; // os dados podem ter mudado enquanto buscava
+      gravarLocal(Object.assign(lerLocal(), { falhas: r.falhas }));
+      if (r.vieram.length) {
+        res = R.aplicar(d, r.dias, "google");
+        r.vieram.forEach((k) => { c.buscas[k] = r.dias.reduce((m, x) => (x[k] != null && x.data > m ? x.data : m), c.buscas[k] || ""); });
+        c.ligado = true; c.google = new Date().toISOString();
+      }
+      // parou no meio, ou nada deu certo: o problema é a ligação, não um dado. O que já veio fica
+      const geral = r.parou || (!res && ruins.length ? Object.assign(new Error(r.falhas[ruins[0]].m), { tipo: r.falhas[ruins[0]].t }) : null);
+      if (geral) { if (res) A.salvarDados(d, true); throw geral; }
+      if (!res) throw Object.keys(c.itens).some((k) => c.itens[k]) ? Object.assign(new Error("O Google não liberou nada do que você escolheu trazer. Marque todas as caixas na tela dele."), { tipo: "permissao" }) : new Error("Nada está ligado em O que trazer e opções.");
+      res.sem = semPermissao(d);
       return res;
     } catch (e) {
       if (e.tipo === "expirou") { const s = lerLocal(); delete s.token; delete s.exp; gravarLocal(s); }
       st.erro = e.message; st.tipoErro = e.tipo || ""; throw e;
     } finally { st.rodando = false; st.passo = ""; }
+  }
+  // itens que a pessoa quer trazer e o Google não liberou: a caixa ficou desmarcada
+  function semPermissao(d) {
+    const s = lerLocal(), c = R.cfg(d), f = s.falhas || {};
+    if (!s.conectado || d.demo) return [];
+    return Object.keys(R.ITENS).filter((i) => c.itens[i] && DADOS.some((q) => q.item === i && (!liberado(q, s) || (f[q.k] && f[q.k].t === "permissao"))));
+  }
+  // dados que falharam na última busca por outro motivo → [{ k, item, m }]
+  function comFalha(d) {
+    const s = lerLocal(), c = R.cfg(d), f = s.falhas || {};
+    return DADOS.filter((q) => c.itens[q.item] && f[q.k] && f[q.k].t !== "permissao").map((q) => ({ k: q.k, item: q.item, m: f[q.k].m + (f[q.k].c && f[q.k].m.indexOf(f[q.k].c) === -1 ? " (" + f[q.k].c + ")" : "") }));
   }
   // sem redesenhar a tela inteira enquanto busca
   function avisar() { if (global.PaginaRelogio) global.PaginaRelogio.atualizarConexao(); }
@@ -208,11 +252,14 @@
   function desligar() {
     const c = R.cfg(App().dados()), t = tokenValido();
     if (t && global.google && global.google.accounts) { try { global.google.accounts.oauth2.revoke(t, () => {}); } catch (e) { /* ignora */ } }
-    gravarLocal({}); c.ligado = false; c.google = null; st.erro = null; st.tipoErro = ""; st.falhas = [];
+    gravarLocal({}); c.ligado = false; c.google = null; c.buscas = {}; st.erro = null; st.tipoErro = "";
   }
 
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(talvezBuscar, 1200); });
   global.addEventListener("load", () => setTimeout(talvezBuscar, 3200));
 
-  global.RelogioGoogle = { ESCOPOS, configurado, conectadoAqui, tokenValido, pedirToken, buscar, atualizar, comToque, precisaToque, desligar, estado: st, projeto: () => String(AG.idCliente()).split("-")[0] };
+  // deixa o login do Google carregado: a janela dele precisa abrir logo depois do toque
+  function preparar() { AG.carregarGIS().catch(() => {}); }
+
+  global.RelogioGoogle = { ESCOPOS, configurado, conectadoAqui, tokenValido, pedirToken, buscar, atualizar, comToque, preparar, precisaToque, semPermissao, comFalha, desligar, estado: st, projeto: () => String(AG.idCliente()).split("-")[0] };
 })(window);

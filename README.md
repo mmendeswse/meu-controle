@@ -165,11 +165,21 @@ Saúde do Android. Os dados chegam por dois caminhos, e dá para usar os dois:
 - **Pela conta Google** (`js/relogio-google.js`): relógio → Samsung Health → Conexão Saúde → app Google
   Health → conta Google → Google Health API v4, só leitura. Na primeira vez traz 90 dias; depois, só os
   últimos. Enquanto o acesso do Google vale (1 hora), busca sozinho ao abrir; depois, um toque renova.
+  Cada permissão é uma caixa na tela do Google: o que ficar sem marcar não vem, e a tela Relógio diz o
+  que falta, com um botão para liberar. Cada dado tem a própria marca de até onde veio
+  (`config.relogio.buscas`), então o que for liberado depois também traz os 90 dias, e um dado que
+  falhar não impede os outros.
 - **Por arquivo** (`js/relogio-arquivo.js`): os CSV de "Baixar dados pessoais" do Samsung Health, soltos,
   numa pasta ou em .zip. Traz o histórico inteiro, com nota do sono e estresse. É lido no aparelho.
 
 O que muda de relógio para relógio é só o nome: qualquer um que mande dados para o Samsung Health ou para
 o Google Health serve.
+
+O Samsung Health manda para o Conexão Saúde os passos do dia, mas só a distância e as calorias dos
+exercícios, e não manda os minutos ativos
+([tabela da Samsung](https://developer.samsung.com/health/blog/en/accessing-samsung-health-data-through-health-connect)).
+Por isso, pelo Google, a distância do dia é estimada pelos passos e pela altura, e aparece com "≈". Pelo
+arquivo vêm os números exatos; o app fica sempre com o maior, para a busca seguinte não apagar o do dia.
 
 **Regras** (`js/relogio.js`): há um registro por dia em `relogio`, com o id feito da data, então dois
 aparelhos que buscam o mesmo dia não duplicam. O que a pessoa escreveu no check-in vale mais; o relógio só

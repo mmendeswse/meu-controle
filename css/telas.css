@@ -26,7 +26,7 @@
 .faixa-txt { flex: 1 1 150px; min-width: 0; } .faixa-txt b { display: block; line-height: 1.3; } .faixa-txt small { display: block; color: var(--dim); font-size: 14px; line-height: 1.35; } .faixa-txt small b { display: inline; color: var(--texto-2); }
 .faixa-link { margin-top: 4px; } .faixa-link .link-acao { font-size: 14px; }
 .faixa-acoes { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
-.faixa + .card, .faixa + .faixa { margin-top: 12px; }
+.faixa + .card, .faixa + .faixa, .faixa + .grid { margin-top: 12px; }
 .chips-soltos { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 14px; }
 .chips-soltos button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px 6px 10px; border-radius: 99px; background: var(--painel); font-weight: 500; font-size: 14.5px; }
 .chips-soltos svg { width: 17px; height: 17px; color: var(--marca-txt); }

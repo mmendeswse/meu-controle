@@ -31,7 +31,7 @@
   const CAMPOS = ["passos", "metros", "kcal", "min", "sono", "fc", "ox", "estr", "ativ", "peso", "gord", "musc"];
   // o que a pessoa escolhe trazer → campos do registro
   const ITENS = {
-    passos: { r: "Passos e distância", s: "Também minutos ativos e calorias gastas.", campos: ["passos", "metros", "kcal", "min"] },
+    passos: { r: "Passos e distância", s: "Pelo arquivo, também calorias e minutos ativos.", campos: ["passos", "metros", "kcal", "min"] },
     sono: { r: "Sono", s: "Horário, duração e fases da noite.", campos: ["sono"] },
     batimentos: { r: "Batimentos", s: "O menor, a média e o maior do dia. Pelo arquivo, também o estresse.", campos: ["fc", "estr"] },
     oxigenio: { r: "Oxigênio", s: "Medido durante o sono ou quando você pede.", campos: ["ox"] },
@@ -39,15 +39,17 @@
     peso: { r: "Peso e composição do corpo", s: "Só entra nos dias em que você não registrou.", campos: ["peso", "gord", "musc"] }
   };
 
+  // buscas: quando cada dado (passos, metros, sono…) veio do Google pela última vez
   function cfgPadrao() {
     return { ligado: false, itens: { passos: true, sono: true, batimentos: true, oxigenio: true, atividades: true, peso: false },
-      contar: false, minimo: 20, lembrar: true, ultima: null, ate: null, google: null, arquivo: null, aparelhos: [] };
+      contar: false, minimo: 20, lembrar: true, ultima: null, ate: null, google: null, arquivo: null, buscas: {}, aparelhos: [] };
   }
   function cfg(d) {
     const p = cfgPadrao(), c = d.config.relogio && typeof d.config.relogio === "object" ? d.config.relogio : (d.config.relogio = {});
     Object.keys(p).forEach((k) => { if (c[k] === undefined) c[k] = p[k]; });
     c.itens = Object.assign({}, p.itens, c.itens || {});
     if (!Array.isArray(c.aparelhos)) c.aparelhos = [];
+    if (!c.buscas || typeof c.buscas !== "object") c.buscas = {};
     return c;
   }
 
@@ -69,6 +71,19 @@
       .map((x) => ({ data: x.data, valor: LER[campo](x) })).filter((p) => N.temValor(p.valor)).map((p) => ({ data: p.data, valor: Number(p.valor) }));
   }
   function dias(d, ini, fim) { return N.ordenada(lista(d), "data").filter((x) => N.entre(x.data, ini, fim)); }
+  // em quantos dos últimos n dias o dado chegou (atividades: quantas)
+  function quantos(d, campo, n) {
+    return dias(d, N.hoje(-(n - 1)), N.hoje(0)).reduce((s, x) => s + (campo === "ativ" ? (x.ativ || []).length : x[campo] != null ? 1 : 0), 0);
+  }
+  // Distância do dia. Pelo Google, o Samsung Health só manda a dos exercícios, e
+  // junto não vêm minutos nem calorias do dia: se ela for pequena demais para os
+  // passos, vale a estimativa (o passo de quem caminha mede perto de 41% da altura).
+  function distancia(d, x, passos) {
+    const m = (x && x.metros) || 0, alt = global.Fitness.altura(d), est = passos && alt ? Math.round(passos * alt * 0.414) : 0;
+    if (m && (x.min || x.kcal || !passos || m >= (est ? est * 0.75 : passos * 0.4))) return { m };
+    if (est) return { m: Math.max(m, est), estimada: true };
+    return m ? { m, parcial: true } : null;
+  }
   // atividades do período, da mais recente para a mais antiga
   function atividades(d, ini, fim) {
     const out = [];
@@ -176,7 +191,15 @@
   // guardar o que foi lido
   // novos: [{ data, em, ap, passos, sono… }]. O que foi lido por último vale;
   // uma leitura mais antiga (um arquivo velho) só completa o que falta.
+  // Distância, calorias e minutos ativos só crescem durante o dia, e pelo
+  // Google podem vir só os dos exercícios: fica sempre o maior.
   // ---------------------------------------------------------------------
+  const TOTAIS = ["metros", "kcal", "min"];
+  // a nota do sono só vem no arquivo: continua, se for a mesma noite
+  function noiteNova(antes, nova) {
+    const mesma = antes && Math.abs(minutosDe(antes.ate) - minutosDe(nova.ate)) <= 15 && Math.abs(antes.min - nova.min) <= 30;
+    return mesma && antes.nota && nova.nota == null ? Object.assign({}, nova, { nota: antes.nota }) : nova;
+  }
   function aplicar(d, novos, fonte) {
     const c = cfg(d), hj = N.hoje(0), agora = new Date().toISOString(), querer = [];
     Object.keys(ITENS).forEach((k) => { if (c.itens[k]) querer.push.apply(querer, ITENS[k].campos); });
@@ -190,7 +213,11 @@
       let x = mapa[n.data];
       if (!x) { x = mapa[n.data] = { id: "rel-" + n.data, data: n.data }; d.relogio.push(x); r.novos++; }
       const em = n.em || agora, recente = !x.em || em >= x.em, pesoAntes = x.peso;
-      tem.forEach((k) => { if (k === "ativ") x.ativ = recente ? juntarAtividades(x.ativ, n.ativ) : juntarAtividades(n.ativ, x.ativ); else if (recente || x[k] == null) x[k] = n[k]; });
+      tem.forEach((k) => {
+        if (k === "ativ") x.ativ = recente ? juntarAtividades(x.ativ, n.ativ) : juntarAtividades(n.ativ, x.ativ);
+        else if (TOTAIS.indexOf(k) !== -1) x[k] = Math.max(x[k] || 0, n[k]);
+        else if (recente || x[k] == null) x[k] = k === "sono" ? noiteNova(x.sono, n.sono) : n[k];
+      });
       if (recente) { x.em = em; x.fonte = fonte; }
       if (n.ap && (recente || !x.ap)) x.ap = n.ap;
       // peso: vira uma pesagem de verdade, uma vez só e sem trocar a que a pessoa anotou
@@ -264,8 +291,8 @@
   }
 
   // apagar o que veio do relógio (os treinos e pesos que viraram registro continuam)
-  function apagar(d) { const n = lista(d).length; d.relogio = []; const c = cfg(d); c.ultima = c.ate = c.google = c.arquivo = null; c.aparelhos = []; return n; }
+  function apagar(d) { const n = lista(d).length; d.relogio = []; const c = cfg(d); c.ultima = c.ate = c.google = c.arquivo = null; c.buscas = {}; c.aparelhos = []; return n; }
 
-  global.Relogio = { ITENS, TIPOS, cfgPadrao, cfg, dia, dias, temDados, emUso, ultimoDia, serie, atividades, montarNoites, atividade, juntarAtividades, aplicar, apagar,
+  global.Relogio = { ITENS, TIPOS, cfgPadrao, cfg, dia, dias, temDados, emUso, ultimoDia, serie, quantos, distancia, atividades, montarNoites, atividade, juntarAtividades, aplicar, apagar,
     nomeAparelho, treinoDa, textoAtividade, virarTreino, diaDe, horaDe, inteiro };
 })(window);
